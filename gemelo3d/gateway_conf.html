@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gateway LoRaWAN · configuración y estado</title>
+<link rel="stylesheet" href="lib/fira.css">
+<style>
+:root{--navy:#002856;--navy-d:#001a3a;--navy-dd:#00122a;--blue:#0a56ae;--sky:#b6cce7;--cyan:#5fd4ff;--ok:#39d98a;--warn:#ffc24b;--bad:#ff6b6b;--off:#6c7f99;
+--lo:#c3a6ff;--udp:#ff9b7a;--mq:#7ee2a8;--e:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+body{font-family:'Fira Sans','Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums;color:#fff;
+ background:radial-gradient(1200px 700px at 30% 0%,#0a3a78 0%,var(--navy) 38%,var(--navy-d) 70%,var(--navy-dd) 100%) fixed;min-height:100vh}
+a{color:inherit}
+.wrap{width:min(1500px,100% - 40px);margin-inline:auto}
+.top{border-bottom:1px solid rgba(182,204,231,.18);background:rgba(0,18,42,.6)}
+.top .wrap{display:flex;align-items:center;gap:18px;padding-block:13px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:14px}.brand img{height:26px;filter:brightness(0) invert(1)}
+.brand span{font-size:12px;font-weight:600;letter-spacing:.11em;text-transform:uppercase;padding-left:14px;border-left:1px solid rgba(255,255,255,.35);color:var(--sky)}
+.nav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;font-size:14px}.nav a{padding:7px 11px;text-decoration:none;opacity:.85;border:1px solid transparent}.nav a:hover{border-color:rgba(255,255,255,.4);opacity:1}
+.hero{display:flex;align-items:flex-end;gap:20px;flex-wrap:wrap;padding:22px 0 14px}
+.eb{font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--sky);display:flex;align-items:center;gap:12px}.eb i{width:40px;height:2px;background:currentColor}
+h1{font-size:clamp(28px,3vw,42px);line-height:1.05;font-weight:700;margin-top:10px}h1 em{font-style:italic;font-weight:300;color:var(--sky)}
+.chips{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:7px 12px;border:1px solid rgba(255,255,255,.35)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--off)}.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;padding-bottom:26px}
+@media(max-width:1100px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:linear-gradient(180deg,rgba(10,86,174,.16),rgba(0,26,58,.55));border:1px solid rgba(182,204,231,.22);padding:16px 18px;margin-bottom:18px}
+.card h2{font-size:12.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--sky);display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.card h2 i{width:24px;height:2px;background:currentColor}.card h2 .r{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500;color:#d6e2f0}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid rgba(182,204,231,.14);vertical-align:top}
+th{font-size:12px;color:var(--sky);font-weight:600;letter-spacing:.04em}
+td.v{font-family:Consolas,ui-monospace,monospace;color:var(--cyan);white-space:nowrap}td small{color:#9fb6d3;display:block;font-size:12px}
+code{font-family:Consolas,monospace;font-size:12.5px;background:rgba(0,0,0,.3);padding:1px 5px}
+.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media(max-width:560px){.kp{grid-template-columns:repeat(2,1fr)}}
+.kp div{border:1px solid rgba(182,204,231,.18);padding:10px}.kp b{display:block;font-size:26px;font-weight:700}.kp span{font-size:12px;color:#9fb6d3}
+svg{width:100%;height:auto;display:block}svg text{font-family:'Fira Sans',sans-serif}
+.ch{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;align-items:end;height:140px;margin-top:6px}
+.ch div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:11px;color:#9fb6d3}
+.ch i{display:block;background:var(--lo);min-height:2px;transition:height .4s}.ch .hot i{background:var(--cyan)}
+.note{font-size:13.5px;line-height:1.5;color:#d6e2f0}.note p{margin:6px 0}
+.warn{border-left:3px solid var(--warn);padding:6px 10px;background:rgba(255,194,75,.08);font-size:13.5px;margin-top:8px}
+.btn{background:#fff;color:var(--navy);font:600 13px 'Fira Sans';padding:7px 13px;border:0;cursor:pointer}
+.log{font:12.5px/1.6 Consolas,monospace;max-height:230px;overflow:auto}.log div{border-bottom:1px solid rgba(182,204,231,.08)}
+.log .o{color:var(--mq)}.log .a{color:#9fb6d3}
+</style>
+</head>
+<body>
+<div class="top"><div class="wrap">
+ <div class="brand"><span>DEET · Práctica Final</span></div>
+ <nav class="nav"><a href="panel.html">Centro de validación</a><a href="gateway.html">Tráfico del gateway</a><a href="index.html">Gemelo 3D</a><a id="lnkCS" target="_blank">ChirpStack</a></nav>
+</div></div>
+<div class="wrap">
+<div class="hero">
+ <div><div class="eb"><i></i>N2 · Pasarela LoRaWAN Microchip</div><h1>Gateway: <em>configuración y estado</em></h1></div>
+ <div class="chips"><span class="chip"><span class="dot" id="dUsb"></span><span id="tUsb">USB: leyendo…</span></span>
+ <span class="chip"><span class="dot" id="dMq"></span><span id="tMq">MQTT: conectando…</span></span>
+ <span class="chip"><span class="dot" id="dGw"></span><span id="tGw">gateway: —</span></span></div>
+</div>
+
+<div class="grid">
+<section>
+ <div class="card"><h2><i></i>Camino de un paquete del tanque<span class="r" id="ult">esperando una trama…</span></h2>
+ <svg id="cad" viewBox="0 0 900 250" role="img" aria-label="Camino nodo, gateway, gw-relay, gateway-bridge, broker, ChirpStack">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#b6cce7"/></marker></defs>
+  <g font-size="12.5" fill="#fff">
+   <rect x="10" y="40" width="120" height="70" fill="rgba(195,166,255,.12)" stroke="#c3a6ff"/><text x="70" y="66" text-anchor="middle" font-weight="700">Nodo TR-01</text><text x="70" y="84" text-anchor="middle" fill="#b6cce7" font-size="11">Heltec V3 · SX1262</text><text x="70" y="100" text-anchor="middle" fill="#b6cce7" font-size="11">915 MHz · SF7</text>
+   <rect x="180" y="40" width="130" height="70" fill="rgba(195,166,255,.12)" stroke="#c3a6ff"/><text x="245" y="66" text-anchor="middle" font-weight="700">Gateway</text><text x="245" y="84" text-anchor="middle" fill="#b6cce7" font-size="11">192.168.10.70</text><text x="245" y="100" text-anchor="middle" fill="#b6cce7" font-size="11">packet forwarder</text>
+   <rect x="360" y="40" width="130" height="70" fill="rgba(255,155,122,.12)" stroke="#ff9b7a"/><text x="425" y="66" text-anchor="middle" font-weight="700">gw-relay</text><text x="425" y="84" text-anchor="middle" fill="#b6cce7" font-size="11">PC :1700/udp</text><text x="425" y="100" text-anchor="middle" fill="#b6cce7" font-size="11">corrige stat.time</text>
+   <rect x="540" y="40" width="150" height="70" fill="rgba(255,155,122,.12)" stroke="#ff9b7a"/><text x="615" y="66" text-anchor="middle" font-weight="700">gateway-bridge</text><text x="615" y="84" text-anchor="middle" fill="#b6cce7" font-size="11">192.168.1.80</text><text x="615" y="100" text-anchor="middle" fill="#b6cce7" font-size="11">UDP Semtech → MQTT</text>
+   <rect x="540" y="160" width="150" height="70" fill="rgba(126,226,168,.12)" stroke="#7ee2a8"/><text x="615" y="186" text-anchor="middle" font-weight="700">tab-broker</text><text x="615" y="204" text-anchor="middle" fill="#b6cce7" font-size="11">192.168.1.50:1883</text><text x="615" y="220" text-anchor="middle" fill="#b6cce7" font-size="11">us915_0/gateway/…</text>
+   <rect x="740" y="160" width="150" height="70" fill="rgba(95,212,255,.12)" stroke="#5fd4ff"/><text x="815" y="186" text-anchor="middle" font-weight="700">ChirpStack</text><text x="815" y="204" text-anchor="middle" fill="#b6cce7" font-size="11">192.168.1.81 · :8089</text><text x="815" y="220" text-anchor="middle" fill="#b6cce7" font-size="11">MIC, claves, codec</text>
+   <rect x="740" y="40" width="150" height="70" fill="rgba(126,226,168,.12)" stroke="#7ee2a8"/><text x="815" y="66" text-anchor="middle" font-weight="700">Node-RED</text><text x="815" y="84" text-anchor="middle" fill="#b6cce7" font-size="11">application/…/event/up</text><text x="815" y="100" text-anchor="middle" fill="#b6cce7" font-size="11">JSON decodificado</text>
+  </g>
+  <g fill="none" stroke-width="2.5" marker-end="url(#ar)">
+   <path id="c1" d="M130,75 L180,75" stroke="#c3a6ff" stroke-dasharray="3 5"/><path id="c2" d="M310,75 L360,75" stroke="#ff9b7a"/>
+   <path id="c3" d="M490,75 L540,75" stroke="#ff9b7a"/><path id="c4" d="M615,110 L615,160" stroke="#7ee2a8"/>
+   <path id="c5" d="M690,195 L740,195" stroke="#7ee2a8"/><path id="c6" d="M800,160 C780,140 700,140 690,205" stroke="none"/>
+   <path id="c7" d="M840,160 L840,110" stroke="#7ee2a8"/>
+  </g>
+  <g font-size="11" fill="#b6cce7"><text x="134" y="66">LoRa</text><text x="314" y="66">UDP 1700</text><text x="494" y="66">UDP</text><text x="620" y="140">MQTT</text><text x="694" y="186">MQTT</text><text x="846" y="140">MQTT</text></g>
+  <g id="pk"></g>
+ </svg>
+ <p class="note">El gateway <b>no decodifica nada</b>: oye la radio en 8 canales y reenvía la trama cifrada por UDP. ChirpStack es quien valida el MIC, descifra y aplica el <i>codec</i>. Los paquetes que se mueven aquí son tramas reales (de <code>planta/gateway/up</code>).</p>
+ </div>
+
+ <div class="card"><h2><i></i>Plan de canales US915 · sub-banda 1<span class="r">tramas oídas por canal (en vivo)</span></h2>
+ <div class="ch" id="ch"></div>
+ <table style="margin-top:10px"><tr><th>Sentido</th><th>Frecuencias</th><th>Detalle</th></tr>
+ <tr><td>Subida (8 canales)</td><td class="v">902,3 … 903,7 MHz</td><td>cada 200 kHz, 125 kHz de ancho, SF7–SF10 (canales 0–7)</td></tr>
+ <tr><td>Subida (canal 64)</td><td class="v">903,0 MHz</td><td>500 kHz, SF8</td></tr>
+ <tr><td>Bajada RX1</td><td class="v">923,3 + 0,6·(canal mod 8) MHz</td><td>1 s después de la subida, 500 kHz</td></tr>
+ <tr><td>Bajada RX2</td><td class="v">923,3 MHz · SF12</td><td>2 s después, si RX1 no llegó</td></tr></table>
+ <p class="note">Sale de <code>region_us915_0.toml</code> de ChirpStack (<code>enabled_regions = ["us915_0"]</code>) y el nodo usa la misma sub-banda. Sin límite de ciclo de trabajo como en EU868: en US915 manda el <i>dwell time</i> de 400 ms por emisión (una trama nuestra dura ~62 ms).</p>
+ </div>
+
+ <div class="card"><h2><i></i>Últimas tramas oídas<span class="r" id="cont">—</span></h2><div class="log" id="log"></div></div>
+</section>
+
+<section>
+ <div class="card"><h2><i></i>Configuración leída del gateway<span class="r"><button class="btn" id="bLeer">Leer de nuevo</button></span></h2>
+ <table id="cfg"><tr><td colspan="3" class="note">Leyendo por USB con <code>sys get …</code> (unos 6 s)…</td></tr></table>
+ <div class="warn">Solo lectura: se envía únicamente <code>sys get</code> de una lista fija (<code>gateway_usb.py</code>). Para cambiarla se usa <code>sys set …</code> y <code>sys save</code> con <code>configurar_gateway.py</code> de F3; no se toca sin permiso del docente.</div>
+ </div>
+
+ <div class="card"><h2><i></i>Estado en vivo<span class="r" id="edad">—</span></h2>
+ <div class="kp"><div><b id="kRx">—</b><span>rx (último bloque stat)</span></div><div><b id="kTx">—</b><span>bajadas recibidas</span></div>
+ <div><b id="kN">—</b><span>tramas de nuestro nodo</span></div><div><b id="kA">—</b><span>tramas ajenas</span></div></div>
+ <table style="margin-top:10px"><tr><td>DevAddr de nuestro nodo</td><td class="v" id="dev">—</td></tr>
+ <tr><td>Joins vistos</td><td class="v" id="joins">—</td></tr><tr><td>RSSI / SNR última trama</td><td class="v" id="rs">—</td></tr></table>
+ <p class="note">El estado llega cada <b>60 s</b> (valor <code>stat</code> de arriba). El firmware 1.0.4 no devuelve TX_ACK y deja <code>tx_emit</code> en 0 aunque las bajadas sí salen (el nodo recibe sus ACK); por eso <code>proceso_tanque.py</code> vacía la cola antes de encolar.</p>
+ </div>
+
+ <div class="card"><h2><i></i>¿Por qué no se abre en http://192.168.10.70?</h2>
+ <div class="note"><p>Porque este gateway <b>no tiene servidor web</b>: se escanearon los puertos TCP 1–10000 y todos están cerrados. Su firmware solo hace de <i>packet forwarder</i> (envía UDP). La configuración vive en su placa y se lee por el <b>USB</b> (puerto serie a 57 600 baudios), que es lo que hace esta página a través del lanzador.</p>
+ <p>Lo que se configuró en F3: ID del gateway (EUI de su MAC), IP fija 192.168.10.70/24, servidor 192.168.10.1 con puertos 1700/1700 y palabra de sincronía 0x34. En el PC: IP fija 192.168.10.1 en el Ethernet y regla de cortafuegos «PF UDP 1700».</p></div>
+ </div>
+</section>
+</div>
+</div>
+<script src="lib/mqtt.min.js"></script>
+<script>
+const H=location.hostname||'localhost';document.getElementById('lnkCS').href=`http://${H}:8089`;
+const $=id=>document.getElementById(id);
+function dot(id,c){$(id).className='dot '+c}
+// --- configuración por USB (vía lanzador, solo GET)
+async function leer(){try{const d=await (await fetch('http://127.0.0.1:8888/api/gateway/config')).json();
+ if(!d.ok){$('cfg').innerHTML=`<tr><td class="note">${d.msg||'sin respuesta'}</td></tr>`;dot('dUsb','bad');$('tUsb').textContent='USB: sin gateway';return}
+ dot('dUsb','ok');$('tUsb').textContent='USB: '+d.com+' · leído '+new Date(d.t*1000).toLocaleTimeString();
+ $('cfg').innerHTML='<tr><th>Parámetro</th><th>Valor</th><th>Comando</th></tr>'+d.campos.map(x=>`<tr><td>${x.etiqueta}<small>${x.nota}</small></td><td class="v">${x.valor||'—'}</td><td><code>${x.cmd}</code></td></tr>`).join('')}
+ catch(e){dot('dUsb','warn');$('tUsb').textContent='USB: sin lector';$('cfg').innerHTML='<tr><td class="note">Con el gateway conectado por USB, lee su configuración con <code>python herramientas/gateway_usb.py</code> (solo <code>sys get</code>). Esta página muestra el estado en vivo por MQTT (<code>herramientas/monitor_gateway.py</code>).</td></tr>'}}
+$('bLeer').onclick=leer;leer();
+// --- canales
+const F=[902.3,902.5,902.7,902.9,903.1,903.3,903.5,903.7,903.0],cnt=new Array(9).fill(0);
+$('ch').innerHTML=F.map((f,i)=>`<div id="k${i}"><span id="n${i}">0</span><i id="b${i}" style="height:2px"></i>${i<8?'ch'+i:'ch64'}<br>${f.toFixed(1)}</div>`).join('');
+function barras(hot){const m=Math.max(1,...cnt);cnt.forEach((c,i)=>{$('b'+i).style.height=(4+96*c/m)+'%';$('n'+i).textContent=c;$('k'+i).classList.toggle('hot',i===hot)})}
+// --- animación
+const NS='http://www.w3.org/2000/svg';
+function viaje(ids,col){const ps=ids.map(i=>$(i)),L=ps.map(p=>p.getTotalLength()),T=L.reduce((a,b)=>a+b,0),c=document.createElementNS(NS,'circle');
+ c.setAttribute('r',7);c.setAttribute('fill',col);c.style.filter=`drop-shadow(0 0 6px ${col})`;$('pk').appendChild(c);const t0=performance.now(),dur=2600;
+ (function f(n){let s=(n-t0)/dur*T;if(s>T){c.remove();return}let i=0;while(i<ps.length-1&&s>L[i]){s-=L[i];i++}const q=ps[i].getPointAtLength(s);c.setAttribute('cx',q.x);c.setAttribute('cy',q.y);requestAnimationFrame(f)})(t0)}
+// --- MQTT
+let tStat=0;
+try{const cl=mqtt.connect(`ws://${H}:9001`,{reconnectPeriod:4000});
+ cl.on('connect',()=>{dot('dMq','ok');$('tMq').textContent='MQTT: ws://'+H+':9001';cl.subscribe('planta/gateway/#')});
+ cl.on('close',()=>{dot('dMq','bad');$('tMq').textContent='MQTT: sin conexión'});
+ cl.on('message',(t,m)=>{let v;try{v=JSON.parse(m)}catch(e){return}
+  if(t==='planta/gateway/stats'){tStat=v.t*1000;$('kRx').textContent=v.rx;$('kTx').textContent=v.tx_rec}
+  if(t==='planta/gateway/info'){$('kN').textContent=v.nuestros;$('kA').textContent=v.ajenos;$('joins').textContent=v.joins;
+   $('dev').textContent=(v.nuestras_devaddr||[]).slice(-1)[0]||'—';$('cont').textContent=v.total+' tramas desde que arrancó el monitor'}
+  if(t==='planta/gateway/up'){const i=v.ch!=null&&v.ch<9?v.ch:F.findIndex(f=>Math.abs(f-v.f_mhz)<.05);if(i>=0)cnt[i]++;barras(i);
+   $('rs').textContent=`${v.rssi} dBm / ${v.snr} dB`;$('ult').textContent=`${v.tipo} · ${v.f_mhz.toFixed(1)} MHz · SF${v.sf} · ${v.bytes} B · ${v.toa_ms} ms en el aire`;
+   if(v.nuestro){viaje(['c1','c2','c3','c4','c5'],'#c3a6ff');setTimeout(()=>viaje(['c7'],'#7ee2a8'),2700)}
+   const l=document.createElement('div');l.className=v.nuestro?'o':'a';
+   l.textContent=`${new Date(v.t*1000).toLocaleTimeString()}  ${v.tipo.padEnd(13)} ${v.f_mhz.toFixed(1)} MHz SF${v.sf} ${String(v.rssi).padStart(4)} dBm  ${v.devaddr||v.deveui||''} ${v.nuestro?'← TR-01':'(ajeno)'}`;
+   $('log').prepend(l);while($('log').children.length>30)$('log').lastChild.remove()}})}catch(e){}
+setInterval(()=>{if(!tStat)return;const s=(Date.now()-tStat)/1000;$('edad').textContent='último stat hace '+s.toFixed(0)+' s';
+ const c=s<150?'ok':s<300?'warn':'bad';dot('dGw',c);$('tGw').textContent=c==='ok'?'gateway en línea':'gateway sin estadísticas'},1000);
+</script>
+</body>
+</html>

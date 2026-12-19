@@ -1,0 +1,162 @@
+# Del campo al ERP · pila completa en Docker.
+#
+#   docker compose up -d --build                      → MODO DEMO: sin hardware (PLC y nodo LoRaWAN simulados)
+#   docker compose --profile lorawan up -d --build    → además ChirpStack v4 para el nodo y el gateway reales
+#                                                       (en ese caso detén sim-nodo: docker compose stop sim-nodo)
+#
+# Puertos en el PC: 1880 Node-RED (/ui tablero) · 8800 gemelo 3D y panel · 8069 Odoo · 8700 panel del PLC simulado
+#                   4840 OPC UA · 1883 MQTT · 9001 MQTT por WebSocket · 5025 Modbus TCP del PLC simulado
+#                   8089 ChirpStack · 1700/udp gateway (solo con --profile lorawan)
+#
+# AVISO: MQTT sin usuario, OPC UA sin cifrado y Odoo admin/admin. Solo para una red de laboratorio aislada.
+name: del-campo-al-erp
+
+networks:
+  planta:
+    ipam:
+      config: [{subnet: 172.28.0.0/24}]   # IP fija del PLC simulado (opcua/plc_ip.txt = 172.28.0.70)
+
+volumes: {odoo-db: {}, odoo-data: {}, chirpstack-db: {}, chirpstack-redis: {}}
+
+x-siempre: &siempre
+  restart: unless-stopped
+  networks: [planta]
+
+services:
+  # ───────── Nivel 1 · control ─────────
+  plc-sim:                       # PLC de bombeo simulado: Modbus TCP :502 + panel web :8700 (misma lógica que el firmware)
+    <<: *siempre
+    build: ./plc-sim
+    container_name: plc-sim
+    ports: ["8700:8700", "5025:502"]
+    networks:
+      planta: {ipv4_address: 172.28.0.70}
+
+  # ───────── Nivel 2 · supervisión ─────────
+  tab-broker:                    # broker MQTT (Mosquitto): 1883 y WebSocket 9001 para el gemelo
+    <<: *siempre
+    image: eclipse-mosquitto:2
+    container_name: tab-broker
+    volumes: ["./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+    ports: ["1883:1883", "9001:9001"]
+
+  opcua-py:                      # pasarela Modbus TCP → OPC UA (opc.tcp://localhost:4840/lab/, ns=2;s=Bombeo.*)
+    <<: *siempre
+    build: ./opcua
+    container_name: opcua-py
+    volumes: ["./opcua:/app:ro"]    # lee plc_ip.txt cada 5 s: cambiar de PLC no exige reiniciar
+    ports: ["4840:4840"]
+    networks:
+      planta: {ipv4_address: 172.28.0.21}
+
+  sim-nodo:                      # nodo LoRaWAN TR-01 + ChirpStack simulados: publica event/up como la integración MQTT
+    <<: *siempre
+    build: ./simulador
+    container_name: sim-nodo
+    command: ["python", "sim_nodo.py"]
+    environment: {MQTT_HOST: tab-broker, PERIODO: "5"}
+    depends_on: [tab-broker]
+
+  proceso-tanque:                # «física» del tanque: bomba vacía, válvula llena → bajada LoRaWAN (fPort 10) al nodo
+    <<: *siempre
+    build: ./simulador
+    container_name: proceso-tanque
+    command: ["python", "proceso_tanque.py"]
+    environment: {MQTT_HOST: tab-broker, SIN_CHIRPSTACK: "1"}
+    depends_on: [tab-broker]
+
+  gemelo3d:                      # gemelo 3D, centro de validación y páginas de la pasarela (estáticas)
+    <<: *siempre
+    image: nginx:alpine
+    container_name: gemelo3d
+    volumes: ["./gemelo3d:/usr/share/nginx/html:ro"]
+    ports: ["8800:80"]
+
+  # ───────── Nivel 3 · gestión (MES) ─────────
+  node-red:                      # Supervisión (OPC UA + MQTT → tablero) y Gestión (reglas R1/R2 → Odoo)
+    <<: *siempre
+    build: ./nodered
+    container_name: node-red
+    volumes: ["./nodered/data:/data"]
+    ports: ["1880:1880"]
+    environment: {ODOO_DB: banco, ODOO_USER: admin, ODOO_PWD: admin, TZ: America/Guayaquil}
+    depends_on: [tab-broker, opcua-py]
+
+  # ───────── Nivel 4 · ERP ─────────
+  odoo-db:
+    <<: *siempre
+    image: postgres:15-alpine
+    container_name: odoo-db
+    environment: {POSTGRES_USER: odoo, POSTGRES_PASSWORD: odoo, POSTGRES_DB: postgres}
+    volumes: ["odoo-db:/var/lib/postgresql/data"]
+
+  odoo-init:                     # una sola vez: base «banco» + app Mantenimiento + equipos B-101 y TR-01
+    image: odoo:17
+    container_name: odoo-init
+    networks: [planta]
+    entrypoint: ["/bin/bash", "/init/init.sh"]
+    environment: {HOST: odoo-db, USER: odoo, PASSWORD: odoo, ODOO_DB: banco}
+    volumes: ["./odoo:/init:ro", "odoo-data:/var/lib/odoo"]
+    depends_on: [odoo-db]
+
+  odoo:
+    <<: *siempre
+    image: odoo:17
+    container_name: odoo
+    command: ["--", "--db-filter=^banco$$"]
+    environment: {HOST: odoo-db, USER: odoo, PASSWORD: odoo}
+    volumes: ["odoo-data:/var/lib/odoo"]
+    ports: ["8069:8069"]
+    depends_on:
+      odoo-init: {condition: service_completed_successfully}
+
+  # ───────── Radio real (opcional): docker compose --profile lorawan up -d ─────────
+  chirpstack:
+    <<: *siempre
+    profiles: [lorawan]
+    image: chirpstack/chirpstack:4
+    container_name: chirpstack
+    command: -c /etc/chirpstack
+    volumes: ["./chirpstack/configuration/chirpstack:/etc/chirpstack:ro"]
+    environment: {MQTT_BROKER_HOST: tab-broker, REDIS_HOST: chirpstack-redis, POSTGRESQL_HOST: chirpstack-postgres}
+    ports: ["8089:8080"]
+    depends_on: [chirpstack-postgres, chirpstack-redis, tab-broker]
+
+  chirpstack-gateway-bridge:
+    <<: *siempre
+    profiles: [lorawan]
+    image: chirpstack/chirpstack-gateway-bridge:4
+    container_name: chirpstack-gateway-bridge
+    volumes: ["./chirpstack/configuration/chirpstack-gateway-bridge:/etc/chirpstack-gateway-bridge:ro"]
+    environment:
+      - INTEGRATION__MQTT__AUTH__GENERIC__SERVERS=tcp://tab-broker:1883
+      - INTEGRATION__MQTT__EVENT_TOPIC_TEMPLATE=us915_0/gateway/{{ .GatewayID }}/event/{{ .EventType }}
+      - INTEGRATION__MQTT__STATE_TOPIC_TEMPLATE=us915_0/gateway/{{ .GatewayID }}/state/{{ .StateType }}
+      - INTEGRATION__MQTT__COMMAND_TOPIC_TEMPLATE=us915_0/gateway/{{ .GatewayID }}/command/#
+    depends_on: [tab-broker]
+
+  gw-relay:                      # UDP 1700 del PC → gateway-bridge (corrige stat.time del firmware 1.0.4 del gateway Microchip)
+    <<: *siempre
+    profiles: [lorawan]
+    image: python:3.12-alpine
+    container_name: gw-relay
+    command: python -u /app/relay.py
+    volumes: ["./chirpstack/gw-relay:/app:ro"]
+    ports: ["1700:1700/udp"]
+    depends_on: [chirpstack-gateway-bridge]
+
+  chirpstack-postgres:
+    <<: *siempre
+    profiles: [lorawan]
+    image: postgres:14-alpine
+    container_name: chirpstack-postgres
+    environment: {POSTGRES_USER: chirpstack, POSTGRES_PASSWORD: chirpstack, POSTGRES_DB: chirpstack}
+    volumes: ["./chirpstack/configuration/postgresql/initdb:/docker-entrypoint-initdb.d:ro", "chirpstack-db:/var/lib/postgresql/data"]
+
+  chirpstack-redis:
+    <<: *siempre
+    profiles: [lorawan]
+    image: redis:7-alpine
+    container_name: chirpstack-redis
+    command: redis-server --save 300 1 --save 60 100 --appendonly no
+    volumes: ["chirpstack-redis:/data"]

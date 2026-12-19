@@ -1,0 +1,173 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Flujo de paquetes · en vivo</title><script src="config.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0b1118;color:#e6edf3;font:15px/1.45 system-ui,Segoe UI,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;padding:14px 18px;border-bottom:1px solid #243445}
+h1{font-size:22px;margin:0}a{color:#7fb0ff}.mu{color:#8aa0b5;font-size:13px}
+.wrap{max-width:1320px;margin:0 auto;padding:16px 18px}
+.top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+@media(max-width:980px){.top{grid-template-columns:minmax(0,1fr)}}
+.card{background:#111a24;border:1px solid #243445;border-radius:10px;padding:12px 14px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 8px;color:#cfe0ee}h3{font-size:14.5px;margin:12px 0 4px;color:#b9c7d4}
+svg{width:100%;height:auto;display:block}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ctl label{display:flex;align-items:center;gap:6px;background:#0b1118;border-radius:8px;padding:6px 10px;font-size:13.5px;cursor:pointer;min-height:36px}
+.ctl input{width:18px;height:18px}
+button{font:600 14px system-ui;min-height:36px;padding:6px 12px;border:0;border-radius:8px;background:#2f6fed;color:#fff;cursor:pointer}
+#log{font:12.5px/1.5 Consolas,monospace;max-height:420px;overflow:auto}
+#log div{padding:4px 2px;border-bottom:1px solid #1b2530}
+.p{display:inline-block;min-width:62px;text-align:center;border-radius:5px;padding:0 5px;margin-right:6px;font-weight:700;color:#0b1118}
+.hx span{padding:0 2px;border-radius:3px}
+.k1{background:#3b4a5a}.k2{background:#5b4a1e}.k3{background:#1e5b3a}.k4{background:#6b2a5a}.k5{background:#1e4a6b}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{padding:5px 6px;text-align:left;border-bottom:1px solid #1b2530;vertical-align:top}th{color:#8aa0b5}
+tr.us td{color:#5ed38a}
+code{font-size:12.5px;background:#0b1118;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:#070b10;border-radius:8px;padding:10px;font-size:12.5px;overflow:auto;margin:6px 0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<header><h1>Cómo viajan los paquetes · en vivo</h1><span class="mu"><a href="index.html">gemelo 3D</a> · <a href="tanque.html">TR-01</a> · <a href="gateway.html">gateway</a></span><span class="mu" id="st">MQTT: conectando…</span></header>
+<div class="wrap">
+<div class="top">
+<div class="card">
+<svg id="d" viewBox="0 0 1000 600" role="img" aria-label="Red de la planta con paquetes animados entre equipos"></svg>
+<div class="ctl" id="flt"></div>
+<p class="mu" style="margin:8px 0 0">Cada bolita es un paquete real. Modbus se lee con tcpdump dentro del contenedor OPC UA; LoRa con el gateway; MQTT y JSON-RPC con el broker. El salto OPC UA (pasarela → Node-RED) se dibuja cuando Node-RED publica el dato que recibió por su suscripción.</p>
+</div>
+<div class="card">
+<h2>Registro de tramas <button id="pausa" style="float:right">Pausar</button></h2>
+<div id="log"></div>
+</div>
+</div>
+
+<div class="two">
+<div class="card">
+<h2>Códigos de función Modbus</h2>
+<table><thead><tr><th>FC</th><th>Nombre</th><th>Qué toca</th><th>Bits / palabras</th></tr></thead><tbody>
+<tr><td>01</td><td>Read Coils</td><td>salidas digitales (bobinas)</td><td>bits, L/E</td></tr>
+<tr><td>02</td><td>Read Discrete Inputs</td><td>entradas digitales</td><td>bits, solo lectura</td></tr>
+<tr class="us"><td>03</td><td>Read Holding Registers</td><td>registros de retención — <b>los que lee la pasarela cada 1 s</b></td><td>16 bits, L/E</td></tr>
+<tr><td>04</td><td>Read Input Registers</td><td>registros de entrada (medidas)</td><td>16 bits, solo lectura</td></tr>
+<tr><td>05</td><td>Write Single Coil</td><td>escribe una bobina (FF00 = ON)</td><td>bit</td></tr>
+<tr class="us"><td>06</td><td>Write Single Register</td><td>escribe un registro — <b>solo HR4 (orden) acepta escritura</b></td><td>16 bits</td></tr>
+<tr><td>15 / 16</td><td>Write Multiple Coils / Registers</td><td>varios a la vez</td><td>bits / 16 bits</td></tr>
+</tbody></table>
+<p class="mu">Esta práctica no usa <b>coils</b>: marcha, orden y alarma viajan como registros de 16 bits (0/1). Si el PLC respondiera con error, el FC vuelve con +0x80 (por ejemplo 0x83) y un código de excepción.</p>
+<h3>Anatomía de una trama (colores del registro)</h3>
+<pre><span class="k1">0708</span> <span class="k2">0000</span> <span class="k2">0006</span> <span class="k3">01</span> <span class="k4">03</span> <span class="k5">0000 0001</span>
+ │     │    │    │  │   └ datos: dirección 0, cantidad 1
+ │     │    │    │  └ código de función (03 = leer holding registers)
+ │     │    │    └ unidad (esclavo 1)
+ │     │    └ longitud de lo que sigue
+ │     └ protocolo (0 = Modbus)
+ └ transacción: la respuesta repite el mismo número
+Respuesta: <span class="k1">0708</span> <span class="k2">0000 0005</span> <span class="k3">01</span> <span class="k4">03</span> <span class="k5">02 012d</span>  → 2 bytes, valor 0x012D = 301</pre>
+</div>
+
+<div class="card">
+<h2>¿Qué hacen Odoo y el «MES»?</h2>
+<p><b>Odoo (N4, ERP)</b> es el sistema de gestión de la empresa. Aquí solo usamos su módulo <b>Mantenimiento</b>: guarda los <b>equipos</b> (B-101 bomba, TR-01 tanque) y las <b>solicitudes de mantenimiento</b>, que pasan por etapas en un tablero Kanban: <i>New Request → In Progress → Repaired</i> (o <i>Scrap</i>). Ahí se ve quién debe reparar, con qué prioridad y el historial de fallos de cada equipo. Odoo no mide nada ni manda nada a la planta: <b>solo recibe</b> órdenes de trabajo.</p>
+<p><b>El «MES» (N3, operaciones)</b> es la capa que traduce lo que pasa en planta a decisiones de gestión. En esta práctica no hay un MES comercial: hace ese papel la pestaña <b>Gestión</b> de Node-RED, con dos reglas:</p>
+<ul>
+<li><b>R1:</b> si la alarma del PLC dura más de 10 s → solicitud para <b>B-101</b>, prioridad 3.</li>
+<li><b>R2:</b> si un mensaje del tanque trae alarma de nivel o temperatura → solicitud para <b>TR-01</b>, prioridad 2.</li>
+</ul>
+<p>Antes de crear, pregunta a Odoo si ya hay una abierta para ese equipo; si la hay, no crea otra (<b>anti-duplicado</b>). Al cerrar la solicitud como <i>Repaired</i>, la siguiente alarma vuelve a crear una.</p>
+<h3>Las llamadas reales (JSON-RPC a http://odoo:8069/jsonrpc)</h3>
+<pre>1. login            common.login("banco","admin",…)          → uid
+2. ¿ya hay abierta?  execute_kw maintenance.request search_count
+                     [["equipment_id","=",1],["stage_id.done","=",false]]  → 0
+3. crear             execute_kw maintenance.request create
+                     {"name":"B-101 · R1 sobrepresión…","equipment_id":1,"priority":"3"} → 14
+4. eco               MQTT planta/erp/solicitud {"id":14,"equipo":"B-101",…}
+cada 5 s            search_read abiertas → MQTT planta/erp/abiertas (retenido) → gemelo 3D</pre>
+<p class="mu">Por eso la frontera IT/OT queda entre N3 y N4: la planta nunca habla con Odoo directamente; solo Node-RED, con usuario y contraseña, cruza esa línea.</p>
+</div>
+</div>
+</div>
+<script src="lib/mqtt.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NS='http://www.w3.org/2000/svg',svg=$('d');
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+// colores por protocolo
+const PC={modbus:'#4aa3ff',opcua:'#b18cff',mqtt:'#5ed38a',lora:'#ffb04a',udp:'#ff8a5c',rpc:'#ff6b9a'};
+const PN={modbus:'Modbus',opcua:'OPC UA',mqtt:'MQTT',lora:'LoRa',udp:'UDP 1700',rpc:'JSON-RPC'};
+const on={modbus:true,opcua:true,mqtt:true,lora:true,udp:true,rpc:true};
+$('flt').innerHTML=Object.keys(PC).map(k=>`<label><input type="checkbox" id="f_${k}" checked><span class="p" style="background:${PC[k]}">${PN[k]}</span></label>`).join('');
+Object.keys(PC).forEach(k=>$('f_'+k).onchange=e=>on[k]=e.target.checked);
+// niveles CIM de fondo
+[['N4 ERP',0,110],['N3 Operaciones',110,170],['N2 Supervisión',170,400],['N1 Control / campo',400,600]].forEach((l,i)=>{
+ el('rect',{x:0,y:l[1],width:1000,height:l[2]-l[1],fill:i%2?'#0e151d':'#101922'});
+ const t=el('text',{x:10,y:l[1]+20,'font-size':13,fill:'#5f7386'});t.textContent=l[0]});
+el('line',{x1:0,y1:110,x2:1000,y2:110,stroke:'#e8251a','stroke-dasharray':'8 6','stroke-width':2});
+const N={
+ odoo:[500,60,'Odoo 17','Mantenimiento :8069'], rules:[500,140,'Reglas R1/R2','Node-RED Gestión'],
+ nr:[500,250,'Node-RED','tablero «Planta»'], br:[790,250,'tab-broker','MQTT 192.168.1.50'], gem:[920,150,'Gemelo 3D','paneles :8800'],
+ opc:[230,320,'Pasarela OPC UA','opcua-py :4840'], plc:[120,500,'Heltec planta','PLC EB-01 · 192.168.1.100'],
+ cs:[790,380,'ChirpStack','servidor LoRaWAN'], gw:[620,510,'Gateway','Microchip 192.168.10.70'], tk:[900,520,'Nodo tanque','TR-01 LoRaWAN']};
+const L=[['plc','opc','modbus'],['opc','nr','opcua'],['nr','br','mqtt'],['br','gem','mqtt'],['nr','rules','mqtt'],['rules','odoo','rpc'],['tk','gw','lora'],['gw','cs','udp'],['cs','br','mqtt']];
+L.forEach(([a,b,p])=>el('line',{x1:N[a][0],y1:N[a][1],x2:N[b][0],y2:N[b][1],stroke:PC[p],'stroke-width':3,opacity:.35}));
+for(const k in N){const [x,y,a,b]=N[k];const g=el('g',{});
+ el('rect',{x:x-82,y:y-24,width:164,height:48,rx:8,fill:'#111a24',stroke:'#3a4b5c','stroke-width':2},g);
+ const t1=el('text',{x,y:y-3,'text-anchor':'middle','font-size':14.5,'font-weight':700,fill:'#e6edf3'},g);t1.textContent=a;
+ const t2=el('text',{x,y:y+14,'text-anchor':'middle','font-size':11.5,fill:'#8aa0b5'},g);t2.textContent=b}
+const capa=el('g',{});
+// --- paquetes animados ---
+const vuelo={};let pausa=false;
+function enviar(a,b,p,txt,ms=1100){
+ if(!on[p])return;const key=a+b;vuelo[key]=vuelo[key]||0;if(vuelo[key]>3)return;vuelo[key]++;
+ const [x1,y1]=N[a],[x2,y2]=N[b];const g=el('g',{},capa);
+ el('circle',{r:8,fill:PC[p],stroke:'#fff','stroke-width':2},g);
+ const w=Math.min(250,txt.length*6.6+14);
+ el('rect',{x:12,y:-11,width:w,height:21,rx:5,fill:'#0b1118',stroke:PC[p],opacity:.95},g);
+ const t=el('text',{x:19,y:4,'font-size':12,fill:'#e6edf3','font-family':'Consolas,monospace'},g);t.textContent=txt.slice(0,36);
+ const t0=performance.now();
+ (function paso(n){const k=Math.min(1,(n-t0)/ms);const e=k<.5?2*k*k:1-((-2*k+2)**2)/2;
+  g.setAttribute('transform',`translate(${x1+(x2-x1)*e},${y1+(y2-y1)*e})`);
+  if(k<1)requestAnimationFrame(paso);else{g.remove();vuelo[key]--}})(t0)}
+const after=(ms,f)=>setTimeout(f,ms);
+// --- registro ---
+function hexColor(h){const p=h.split(' ');const cl=['k1','k2','k2','k3','k4','k5'];return p.map((s,i)=>`<span class="${cl[Math.min(i,5)]}">${esc(s)}</span>`).join(' ')}
+function reg(p,txt,hex){if(pausa||!on[p])return;const d=document.createElement('div');
+ d.innerHTML=`<span class="mu">${new Date().toLocaleTimeString('es-EC',{hour12:false})}</span> <span class="p" style="background:${PC[p]}">${PN[p]}</span>${esc(txt)}`+(hex?`<div class="hx">${hexColor(hex)}</div>`:'');
+ const lg=$('log');lg.prepend(d);while(lg.children.length>60)lg.lastChild.remove()}
+$('pausa').onclick=e=>{pausa=!pausa;e.target.textContent=pausa?'Seguir':'Pausar'};
+// --- eventos reales ---
+const lastShow={};const cada=(k,ms)=>{const n=Date.now();if(lastShow[k]&&n-lastShow[k]<ms)return false;lastShow[k]=n;return true};
+const cl=mqtt.connect('ws://'+(location.hostname||'localhost')+':9001');
+cl.on('connect',()=>{$('st').textContent='MQTT: conectado';cl.subscribe(['planta/#','application/+/device/+/event/up'])});
+cl.on('close',()=>$('st').textContent='MQTT: sin conexión');
+cl.on('message',(t,m)=>{const s=m.toString();let v=null;try{v=JSON.parse(s)}catch{}
+ if(t==='planta/trafico/modbus'&&v){
+  const reg0=v.addr!=null?`HR${v.addr}`:'';
+  const txt=v.excepcion?`FC${String(v.fc).padStart(2,'0')}+80 excepción: ${v.excepcion}`:v.dir==='req'?`FC${String(v.fc).padStart(2,'0')} ${v.fn.split(' ')[0]} ${reg0}${v.qty?'×'+v.qty:''}${v.vals?'='+v.vals:''}`:`FC${String(v.fc).padStart(2,'0')} → ${reg0} = ${v.vals??''}`;
+  v.dir==='req'?enviar('opc','plc','modbus',txt,500):enviar('plc','opc','modbus',txt,500);
+  reg('modbus',`${v.dir==='req'?'petición':'respuesta'} tid ${v.tid} · ${txt}`,v.hex);return}
+ if(t==='planta/gateway/up'&&v){
+  const txt=`${v.tipo} SF${v.sf} ${v.f_mhz.toFixed(1)}MHz ${v.bytes}B`;
+  enviar('tk','gw','lora',v.nuestro?txt:'ajeno '+txt,900);reg('lora',`${v.nuestro?'TR-01':'ajeno '+(v.devaddr||v.deveui||'')} · ${txt} · RSSI ${v.rssi} dBm · ${v.toa_ms} ms en el aire`);
+  if(v.nuestro)after(900,()=>{enviar('gw','cs','udp','PUSH_DATA (JSON+base64)',700);reg('udp','gateway → ChirpStack: PUSH_DATA con el paquete cifrado')});return}
+ if(t.startsWith('application/')&&v){
+  const o=v.object||{};const txt=`up nivel=${o.nivel} T=${o.temperatura}`;
+  enviar('cs','br','mqtt','application/…/event/up',900);after(900,()=>enviar('br','nr','mqtt',txt,800));
+  reg('mqtt',`ChirpStack descifró y publica: fCnt ${v.fCnt} · ${JSON.stringify(o).slice(0,80)}`);return}
+ if(t==='planta/bombeo/presion'){enviar('opc','nr','opcua','DataChange Presion='+s,700);
+  after(700,()=>enviar('nr','br','mqtt','planta/bombeo/presion '+s,700));
+  if(cada('gemB',1500))after(1400,()=>enviar('br','gem','mqtt','presion '+s,600));
+  reg('opcua',`suscripción: Bombeo.Presion = ${s} (Good) → Node-RED publica planta/bombeo/presion`);return}
+ if(t.startsWith('planta/bombeo/')){const n=t.split('/')[2];enviar('opc','nr','opcua',`DataChange ${n}=${s}`,700);after(700,()=>enviar('nr','br','mqtt',`${t} ${s}`,700));reg('opcua',`suscripción: ${n} = ${s}`);return}
+ if(t.startsWith('planta/lorawan/')){if(t.endsWith('/nivel')){enviar('nr','br','mqtt','planta/lorawan/nivel '+s,700);after(700,()=>enviar('br','gem','mqtt','nivel '+s,600));reg('mqtt','Node-RED publica planta/lorawan/nivel '+s)}return}
+ if(t==='planta/erp/solicitud'&&v){enviar('nr','rules','mqtt','regla '+(v.equipo==='B-101'?'R1':'R2'),600);
+  after(600,()=>enviar('rules','odoo','rpc','search_count → 0 · create',900));after(1600,()=>enviar('odoo','rules','rpc','id #'+v.id,700));
+  after(2300,()=>enviar('nr','br','mqtt','planta/erp/solicitud #'+v.id,700));
+  reg('rpc',`Odoo creó la solicitud #${v.id} para ${v.equipo}: ${v.motivo||''}`);return}
+ if(t==='planta/erp/abiertas'&&Array.isArray(v)){if(!cada('ab',4500))return;
+  enviar('rules','odoo','rpc','search_read abiertas',700);after(700,()=>enviar('odoo','rules','rpc',v.length+' abiertas',700));after(1400,()=>enviar('br','gem','mqtt','erp/abiertas ('+v.length+')',700));
+  reg('rpc',`listado periódico: ${v.length} solicitud(es) abierta(s) → planta/erp/abiertas (retenido)`)}
+});
+}
+</script></html>

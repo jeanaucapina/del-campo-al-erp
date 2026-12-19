@@ -1,0 +1,7 @@
+# Los archivos que se montan en contenedores Linux deben tener fin de línea LF (Mosquitto y bash fallan con CRLF).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.woff2 binary
+*.woff binary
+*.ttf binary

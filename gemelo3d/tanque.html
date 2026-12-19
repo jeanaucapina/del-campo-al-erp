@@ -1,0 +1,138 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>TR-01 · Panel del tanque</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0b1118;color:#e6edf3;font:15px/1.45 system-ui,Segoe UI,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;padding:14px 18px;border-bottom:1px solid #243445}
+h1{font-size:22px;margin:0}a{color:#7fb0ff}.mu{color:#8aa0b5;font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;padding:16px 18px;max-width:1240px;margin:0 auto}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:#111a24;border:1px solid #243445;border-radius:10px;padding:12px 14px}
+h2{font-size:15px;margin:0 0 8px;color:#b9c7d4}
+svg{width:100%;height:auto;display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.k{font-size:12.5px;color:#8aa0b5}.v{font:700 26px system-ui;margin-bottom:4px}.v small{font-size:14px;color:#8aa0b5;font-weight:500}
+.pend{color:#e0a030}.ok{color:#5ed38a}.al{color:#ff6b6b}
+button{font:600 15px system-ui;min-height:44px;padding:8px 12px;margin:3px 2px;border:0;border-radius:8px;background:#2f6fed;color:#fff;cursor:pointer}
+button.r{background:#d1453b}button.g{background:#2e9e5b}button:focus-visible,input:focus-visible{outline:3px solid #7fb0ff;outline-offset:2px}
+label{display:block;margin-top:8px}input[type=range]{width:100%;height:32px}
+pre{background:#070b10;border-radius:8px;padding:8px;font-size:12px;max-height:190px;overflow:auto;margin:0;white-space:pre-wrap}
+canvas{width:100%;height:120px;display:block;background:#0b1118;border-radius:8px}
+.row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #1b2530;padding:3px 0}
+</style>
+<header><h1>TR-01 · Tanque de reserva</h1><span class="mu">nodo Heltec LoRaWAN, todo por radio · <a href="index.html">volver al gemelo 3D</a></span><span class="mu" id="st">MQTT: conectando…</span></header>
+<main>
+<section class="card">
+<h2>Tanque (lo que llegó por radio)</h2>
+<svg id="tk" viewBox="0 0 420 330" role="img" aria-label="Tanque con nivel de agua y termómetro">
+ <defs><linearGradient id="ag" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4aa3ff"/><stop offset="1" stop-color="#1958b7"/></linearGradient>
+ <linearGradient id="ac" x1="0" x2="1"><stop offset="0" stop-color="#8b9aa8"/><stop offset=".5" stop-color="#d5dde5"/><stop offset="1" stop-color="#6d7b88"/></linearGradient>
+ <clipPath id="cl"><rect x="62" y="40" width="196" height="250" rx="16"/></clipPath></defs>
+ <ellipse cx="160" cy="312" rx="130" ry="10" fill="#000" opacity=".35"/>
+ <rect x="56" y="34" width="208" height="262" rx="20" fill="url(#ac)"/>
+ <rect x="62" y="40" width="196" height="250" rx="16" fill="#0d1620"/>
+ <g clip-path="url(#cl)"><path id="agua" fill="url(#ag)" opacity=".92"/></g>
+ <g id="marks" font-size="13" fill="#e6edf3"></g>
+ <rect x="138" y="18" width="44" height="18" rx="3" fill="#8b9aa8"/>
+ <text x="160" y="170" text-anchor="middle" font-size="40" font-weight="700" fill="#fff" id="tNiv">–</text>
+ <text x="160" y="196" text-anchor="middle" font-size="14" fill="#cfe3ff">nivel</text>
+ <!-- termometro -->
+ <rect x="330" y="40" width="22" height="226" rx="11" fill="#d5dde5"/><rect x="335" y="46" width="12" height="216" rx="6" fill="#0d1620"/>
+ <rect id="mer" x="335" width="12" rx="6" fill="#e8251a"/><circle cx="341" cy="282" r="20" fill="#e8251a" stroke="#d5dde5" stroke-width="5"/>
+ <g id="tm" font-size="12" fill="#8aa0b5"></g>
+ <text x="341" y="320" text-anchor="middle" font-size="18" font-weight="700" fill="#e6edf3" id="tTmp">–</text>
+ <!-- antena / radio -->
+ <g id="ant" opacity=".4"><line x1="250" y1="20" x2="250" y2="36" stroke="#d5dde5" stroke-width="3"/><circle id="onda" cx="250" cy="18" r="6" fill="none" stroke="#7fb0ff" stroke-width="2"/></g>
+</svg>
+<div class="row"><span>Alarma del tanque</span><b id="alm">–</b></div>
+<div class="row"><span>Último mensaje de radio</span><b id="age">–</b></div>
+<div class="row"><span>Calidad del enlace</span><b id="rq">–</b></div>
+<h2 style="margin-top:12px">Historial de nivel (mensajes recibidos)</h2>
+<canvas id="hist"></canvas>
+</section>
+
+<section>
+<div class="card">
+<h2>Proceso del tanque (campo, sin USB)</h2>
+<div class="two">
+ <div><div class="k">Válvula de entrada V-01</div><div class="v" id="pV">–</div></div>
+ <div><div class="k">Bomba de salida B-101 (PLC)</div><div class="v" id="pB">–</div></div>
+</div>
+<div><button class="g" id="vOn">Abrir V-01</button><button class="r" id="vOff">Cerrar V-01</button></div>
+<div class="row"><span>LSHH · nivel muy alto (&gt; 90 %)</span><b id="pH">–</b></div>
+<div class="mu" id="pHm"></div>
+<div class="row"><span>Nivel calculado por el proceso</span><b id="pN">–</b></div>
+<p class="mu">Como en una planta real, el nivel no se «fija»: lo mueve el agua. La bomba B-101 (se arranca con I16 en el PLC) lo baja 0,8 %/s y V-01 lo sube 0,6 %/s. <code>proceso_tanque.py</code> calcula el nivel y lo baja al nodo por LoRaWAN; el nodo lo vuelve a subir en su siguiente envío (~8 s). Si el tanque pasa de 90 %, el interruptor <b>LSHH</b> cierra V-01 y no deja abrirla hasta que el nivel baje. Al mismo tiempo el nodo transmite la alarma de rebose y la regla R2 abre una solicitud en Odoo.</p>
+</div>
+<div class="card" style="margin-top:16px">
+<h2>Nodo (lo que dice la radio)</h2>
+<div class="row"><span>Último envío recibido</span><b id="nU">–</b></div>
+<div class="row"><span>Señal en la pasarela</span><b id="nQ">–</b></div>
+<p class="mu">Para mantenimiento (unión OTAA, monitor serie) existe <code>puente_tanque.py</code> por USB; no se usa para operar.</p>
+</div>
+</section>
+</main>
+<script src="lib/mqtt.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const R={niv:null,tmp:null,alm:null,rssi:null,snr:null,t:0};
+const hist=[];
+const NS='http://www.w3.org/2000/svg';
+// marcas del tanque y del termometro
+const Y=n=>290-2.5*n, YT=t=>262-216*t/50;
+$('marks').innerHTML=[[90,'90 % alarma alta'],[20,'20 % alarma baja']].map(([n,s])=>`<line x1="264" x2="280" y1="${Y(n)}" y2="${Y(n)}" stroke="#ff6b6b" stroke-width="3"/><text x="58" y="${Y(n)-5}" fill="#ffb3ad" font-size="12">${s}</text><line x1="62" x2="258" y1="${Y(n)}" y2="${Y(n)}" stroke="#ff6b6b" stroke-dasharray="6 6" opacity=".55"/>`).join('');
+$('tm').innerHTML=[0,10,20,30,40,50].map(t=>`<text x="324" y="${YT(t)+4}" text-anchor="end">${t}</text>`).join('')+[5,30].map(t=>`<line x1="354" x2="368" y1="${YT(t)}" y2="${YT(t)}" stroke="#ff6b6b" stroke-width="3"/>`).join('');
+
+let shown=55;
+function dibujar(now){
+ const objetivo=R.niv??0; shown+=(objetivo-shown)*0.06;
+ const y=Y(shown), f=now/600;let d=`M62 ${y}`;
+ for(let x=62;x<=258;x+=6)d+=` L${x} ${y+3*Math.sin(f+x/18)}`;
+ $('agua').setAttribute('d',d+' L258 300 L62 300 Z');
+ const t=Math.max(0,Math.min(50,R.tmp??0));$('mer').setAttribute('y',YT(t));$('mer').setAttribute('height',262-YT(t)+10);
+ const a=(now-R.t)/1000;$('ant').setAttribute('opacity',a<1.5?1:.4);$('onda').setAttribute('r',a<1.5?6+a*14:6);$('onda').setAttribute('opacity',a<1.5?1-a/1.5:0);
+ requestAnimationFrame(dibujar)}
+requestAnimationFrame(dibujar);
+
+function hist_draw(){const c=$('hist'),w=c.clientWidth,h=c.clientHeight,dpr=devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;
+ const g=c.getContext('2d');g.scale(dpr,dpr);g.clearRect(0,0,w,h);
+ const yy=v=>h-8-(h-16)*v/100;g.strokeStyle='#ff6b6b55';g.setLineDash([5,5]);[20,90].forEach(v=>{g.beginPath();g.moveTo(0,yy(v));g.lineTo(w,yy(v));g.stroke()});g.setLineDash([]);
+ if(hist.length<2)return;g.strokeStyle='#4aa3ff';g.lineWidth=2;g.beginPath();
+ hist.forEach((v,i)=>{const x=w*i/(Math.max(hist.length,60)-1);i?g.lineTo(x,yy(v)):g.moveTo(x,yy(v))});g.stroke()}
+const ro=new ResizeObserver(hist_draw);ro.observe($('hist'));
+
+function pintar(){
+ $('tNiv').textContent=R.niv==null?'–':R.niv.toFixed(1)+' %';$('tTmp').textContent=R.tmp==null?'–':R.tmp.toFixed(1)+' °C';
+ const aN=R.niv!=null&&(R.niv<20||R.niv>90),aT=R.tmp!=null&&(R.tmp<5||R.tmp>30);
+ $('alm').textContent=aN||aT?('ALARMA '+(aN?(R.niv>90?'nivel alto':'nivel bajo'):'')+(aN&&aT?' + ':'')+(aT?'temperatura':'')):'normal';$('alm').className=aN||aT?'al':'ok';
+ $('rq').textContent=R.rssi==null?'–':`RSSI ${R.rssi} dBm · SNR ${R.snr} dB`;
+}
+
+setInterval(()=>{const a=R.t?(performance.now()-R.t)/1000:null;$('age').textContent=a==null?'esperando…':`hace ${a.toFixed(0)} s`;$('age').className=a!=null&&a>30?'al':'';},500);
+
+const cl=mqtt.connect('ws://'+(location.hostname||'localhost')+':9001');
+cl.on('connect',()=>{$('st').textContent='MQTT: conectado a tab-broker';cl.subscribe(['planta/lorawan/#','planta/tanque/#','planta/bombeo/bomba'])});
+cl.on('close',()=>$('st').textContent='MQTT: sin conexión');
+cl.on('message',(t,m)=>{const s=m.toString();
+ if(t==='planta/lorawan/nivel'){R.niv=+s;R.t=performance.now();hist.push(R.niv);if(hist.length>60)hist.shift();hist_draw()}
+ else if(t==='planta/lorawan/temperatura')R.tmp=+s;
+ else if(t==='planta/lorawan/calidad'){try{const v=JSON.parse(s);R.rssi=v.rssi;R.snr=v.snr;R.ts=new Date(v.ts_nodo).toLocaleTimeString()}catch{}}
+ else if(t==='planta/tanque/valvula')P.valv=+s;
+ else if(t==='planta/bombeo/bomba')P.bomba=+s;
+ else if(t==='planta/tanque/enclavamiento'){try{const v=JSON.parse(s);P.lshh=v.lshh;P.motivo=v.motivo}catch{}}
+ else if(t==='planta/tanque/proceso'){try{P.niv=JSON.parse(s).nivel_calculado}catch{}}
+ pintar()});
+
+const P={};
+$('vOn').onclick=()=>cl.publish('planta/tanque/valvula','1',{retain:true});
+$('vOff').onclick=()=>cl.publish('planta/tanque/valvula','0',{retain:true});
+function proceso(){
+ $('pV').textContent=P.valv==null?'–':P.valv?'ABIERTA':'cerrada';$('pV').className='v '+(P.valv?'ok':'');
+ $('pB').textContent=P.bomba==null?'–':P.bomba?'EN MARCHA':'parada';$('pB').className='v '+(P.bomba?'ok':'');
+ $('pH').textContent=P.lshh==null?'–':P.lshh?'ACTIVO':'normal';$('pH').className=P.lshh?'al':'ok';$('pHm').textContent=P.motivo||'';
+ $('pN').textContent=P.niv==null?'–':P.niv+' %';
+ $('nQ').textContent=R.rssi==null?'–':`RSSI ${R.rssi} dBm · SNR ${R.snr} dB`;$('nU').textContent=R.ts||'–'}
+setInterval(proceso,500);
+}
+</script></html>

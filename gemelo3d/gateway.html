@@ -1,0 +1,136 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Gateway LoRaWAN · Pantalla</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0b1118;color:#e6edf3;font:15px/1.45 system-ui,Segoe UI,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;padding:14px 18px;border-bottom:1px solid #243445}
+h1{font-size:22px;margin:0}a{color:#7fb0ff}.mu{color:#8aa0b5;font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;padding:16px 18px;max-width:1280px;margin:0 auto}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:#111a24;border:1px solid #243445;border-radius:10px;padding:12px 14px;margin-bottom:16px}
+h2{font-size:15px;margin:0 0 8px;color:#b9c7d4}
+svg{width:100%;height:auto;display:block}
+.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media(max-width:520px){.kp{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kp div{background:#0b1118;border-radius:8px;padding:8px}.kp b{display:block;font-size:24px}.kp span{font-size:12.5px;color:#8aa0b5}
+.ch{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;align-items:end;height:130px}
+.ch div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:11.5px;color:#8aa0b5}
+.ch i{display:block;background:#2f6fed;border-radius:4px 4px 0 0;min-height:2px;transition:height .3s}
+.ch .last i{background:#5ed38a}
+canvas{width:100%;height:150px;display:block;background:#0b1118;border-radius:8px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:5px 6px;text-align:left;border-bottom:1px solid #1b2530;white-space:nowrap}th{color:#8aa0b5;font-weight:600}
+.tag{padding:1px 7px;border-radius:99px;font-size:12px;font-weight:600}.n{background:#123a24;color:#5ed38a}.a{background:#2a2f36;color:#9aa5ae}
+.ok{color:#5ed38a}.al{color:#ff6b6b}
+.lg{display:flex;gap:14px;font-size:12.5px;color:#8aa0b5;margin-top:6px}.lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+</style>
+<header><h1>Gateway LoRaWAN · Microchip</h1><span class="mu"><a href="index.html">gemelo 3D</a> · <a href="tanque.html">panel TR-01</a></span><span class="mu" id="st">MQTT: conectando…</span></header>
+<main>
+<section>
+<div class="card">
+<svg id="g" viewBox="0 0 640 360" role="img" aria-label="Gateway Microchip con antena, pantalla, LEDs y cable Ethernet al PC">
+ <defs><linearGradient id="caja" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3a4552"/><stop offset="1" stop-color="#1c232b"/></linearGradient>
+ <linearGradient id="lcd" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#0d2a4a"/><stop offset="1" stop-color="#061629"/></linearGradient>
+ <linearGradient id="met" x1="0" x2="1"><stop offset="0" stop-color="#7d8994"/><stop offset=".5" stop-color="#dfe5ea"/><stop offset="1" stop-color="#6c7883"/></linearGradient></defs>
+ <!-- ondas de radio -->
+ <g id="ondas" fill="none" stroke="#7fb0ff" stroke-width="3"></g>
+ <!-- antena -->
+ <rect x="402" y="18" width="12" height="118" rx="6" fill="#20262d"/><rect x="398" y="128" width="20" height="18" rx="3" fill="url(#met)"/>
+ <ellipse cx="320" cy="338" rx="250" ry="10" fill="#000" opacity=".4"/>
+ <!-- caja -->
+ <rect x="70" y="142" width="500" height="190" rx="14" fill="url(#caja)" stroke="#55626f" stroke-width="2"/>
+ <rect x="70" y="142" width="500" height="10" rx="5" fill="#55626f" opacity=".5"/>
+ <text x="92" y="176" font-size="15" font-weight="700" fill="#e6edf3">MICROCHIP</text><text x="92" y="194" font-size="12" fill="#9aa5ae">LoRa® Gateway · US915</text>
+ <!-- pantalla personalizada -->
+ <rect x="236" y="162" width="314" height="150" rx="6" fill="#0a0f14" stroke="#55626f"/>
+ <rect x="244" y="170" width="298" height="134" rx="3" fill="url(#lcd)"/>
+ <g id="lcdTxt" font-family="Consolas,monospace" fill="#9fe1ff" font-size="13"></g>
+ <!-- LEDs y botones -->
+ <g font-size="11" fill="#9aa5ae">
+  <circle id="ledP" cx="100" cy="226" r="7" fill="#5ed38a"/><text x="114" y="230">PWR</text>
+  <circle id="ledR" cx="100" cy="250" r="7" fill="#26402f"/><text x="114" y="254">RX</text>
+  <circle id="ledS" cx="100" cy="274" r="7" fill="#3a2a10"/><text x="114" y="278">SERVIDOR</text>
+  <rect x="168" y="220" width="40" height="22" rx="4" fill="#2a323a" stroke="#55626f"/><text x="176" y="236" fill="#cfd6dc">S1</text>
+  <rect x="168" y="250" width="40" height="22" rx="4" fill="#2a323a" stroke="#55626f"/><text x="176" y="266" fill="#cfd6dc">S2</text>
+ </g>
+ <!-- Ethernet al PC -->
+ <rect x="86" y="296" width="30" height="22" rx="2" fill="#0a0f14" stroke="#9aa5ae"/><path d="M101 318 C101 352 30 330 30 300 L30 250" fill="none" stroke="#e0a030" stroke-width="5"/>
+ <text x="22" y="240" font-size="12" fill="#e0a030" text-anchor="start">Ethernet</text>
+ <text x="22" y="226" font-size="12" fill="#e0a030">→ PC</text>
+</svg>
+<div class="lg"><span><i style="background:#5ed38a"></i>nuestro nodo</span><span><i style="background:#9aa5ae"></i>paquetes ajenos que también oye</span><span>La pantalla de arriba es nuestra versión web: el LCD real del gateway no se toca.</span></div>
+</div>
+<div class="card">
+<h2>Lo que oye</h2>
+<div class="kp"><div><b id="kT">0</b><span>paquetes oídos</span></div><div><b id="kN" class="ok">0</b><span>de nuestro nodo</span></div><div><b id="kA">0</b><span>ajenos</span></div><div><b id="kS">–</b><span>enlace con el servidor</span></div></div>
+</div>
+<div class="card">
+<h2>RSSI y SNR de cada paquete</h2><canvas id="cv"></canvas>
+<div class="lg"><span><i style="background:#4aa3ff"></i>RSSI (dBm)</span><span><i style="background:#e0a030"></i>SNR (dB)</span><span>● nuestro · ○ ajeno</span></div>
+</div>
+</section>
+<section>
+<div class="card">
+<h2>Canales de subida (US915 sub-banda 1)</h2>
+<div class="ch" id="ch"></div>
+<p class="mu" style="margin:8px 0 0">8 canales de 125 kHz (902,3–903,7 MHz) y el 64 de 500 kHz (903,0 MHz). El nodo salta de canal en cada envío; el verde es el último.</p>
+</div>
+<div class="card">
+<h2>Últimos paquetes</h2>
+<div class="scroll"><table><thead><tr><th>Hora</th><th>Quién</th><th>Tipo</th><th>MHz</th><th>SF</th><th>RSSI</th><th>SNR</th><th>Aire</th></tr></thead><tbody id="tb"></tbody></table></div>
+</div>
+<div class="card">
+<h2>Qué hace el gateway (y qué no)</h2>
+<p style="margin:0 0 6px">Oye <b>todo</b> lo que se transmite en sus canales, también de otros equipos, y lo reenvía por UDP 1700 al PC sin descifrarlo. No sabe de quién es cada paquete ni si es válido.</p>
+<p class="mu" style="margin:0">Quien lo entiende es ChirpStack: comprueba la sesión del nodo, descifra con sus claves y descarta lo ajeno («No device-session exists»). Esta pantalla marca «nuestro» comparando con la DevAddr que ChirpStack asignó al nodo del tanque.</p>
+</div>
+</section>
+</main>
+<script src="lib/mqtt.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CH=[0,1,2,3,4,5,6,7].map(i=>({n:i,f:(902.3+0.2*i).toFixed(1)})).concat([{n:64,f:'903.0'}]);
+const cnt={};let lastCh=-1;const pk=[];let info=null,stats=null,ultimo=null,pag=0;
+$('ch').innerHTML=CH.map(c=>`<div id="c${c.n}"><span id="cv${c.n}">0</span><i id="cb${c.n}" style="height:2px"></i>${c.n}<br>${c.f}</div>`).join('');
+
+function lcd(){
+ const L=[];const t=new Date().toLocaleTimeString('es-EC',{hour12:false});
+ const enl=stats&&Date.now()/1000-stats.t<70;
+ if(pag===0){L.push('GW d880 39ff fe34 e63a',`IP 192.168.10.70  ${t}`,`SERVIDOR ${enl?'EN LINEA':'esperando'}`,'192.168.10.1:1700 UDP',
+   ultimo?`ULT ${ultimo.nuestro?'TR-01':'ajeno'} ${ultimo.rssi}dBm ${ultimo.snr}dB`:'ULT  —',ultimo?`   ${ultimo.f_mhz.toFixed(1)}MHz SF${ultimo.sf} ${ultimo.toa_ms}ms`:'')}
+ else{L.push('ESTADISTICAS','',`oidos   ${info?info.total:0}`,`nuestro ${info?info.nuestros:0}   ajenos ${info?info.ajenos:0}`,
+   stats?`rx ${stats.rx} ok ${stats.rx_ok} tx ${stats.tx_emit}`:'rx —','US915 FSB1 · fw 1.0.4')}
+ $('lcdTxt').innerHTML=L.map((s,i)=>`<text x="254" y="${190+i*20}"${i===0?' fill="#ffffff" font-weight="700"':''}>${esc(s)}</text>`).join('');
+ $('ledS').setAttribute('fill',enl?'#e0a030':'#3a2a10');$('kS').textContent=enl?'en línea':'—';$('kS').className=enl?'ok':'';
+}
+setInterval(()=>{pag=(pag+1)%2;lcd()},5000);setInterval(lcd,1000);lcd();
+
+function onda(nuestro){const g=$('ondas');const col=nuestro?'#5ed38a':'#9aa5ae';
+ [0,1,2].forEach(k=>{const c=document.createElementNS('http://www.w3.org/2000/svg','path');
+  c.setAttribute('d','M378 40 A40 40 0 0 0 378 100 M438 40 A40 40 0 0 1 438 100');c.setAttribute('stroke',col);c.style.transformOrigin='408px 70px';
+  c.animate([{transform:'scale(.6)',opacity:1},{transform:'scale('+(1.6+k*.5)+')',opacity:0}],{duration:1200,delay:k*150,easing:'ease-out'});
+  setTimeout(()=>c.remove(),1400+k*150);g.appendChild(c)});
+ $('ledR').setAttribute('fill','#5ed38a');setTimeout(()=>$('ledR').setAttribute('fill','#26402f'),300)}
+
+function chart(){const c=$('cv'),w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio||1;c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.scale(d,d);
+ const yR=v=>8+(h-16)*(-v)/130, yS=v=>h-8-(h-16)*(v+20)/35;
+ g.fillStyle='#8aa0b5';g.font='11px system-ui';[0,-40,-80,-120].forEach(v=>{g.fillText(v,4,yR(v)+4);g.strokeStyle='#1b2530';g.beginPath();g.moveTo(30,yR(v));g.lineTo(w,yR(v));g.stroke()});
+ const n=Math.max(pk.length,40);pk.forEach((p,i)=>{const x=30+(w-40)*i/(n-1);
+  [[yR(p.rssi),'#4aa3ff'],[yS(p.snr),'#e0a030']].forEach(([y,col])=>{g.beginPath();g.arc(x,y,4,0,7);if(p.nuestro){g.fillStyle=col;g.fill()}else{g.strokeStyle=col;g.stroke()}})})}
+const ro=new ResizeObserver(chart);ro.observe($('cv'));
+
+function tabla(){$('tb').innerHTML=pk.slice(-14).reverse().map(p=>`<tr><td>${new Date(p.t*1000).toLocaleTimeString('es-EC',{hour12:false})}</td><td><span class="tag ${p.nuestro?'n':'a'}">${p.nuestro?'TR-01':'ajeno'}</span> ${esc(p.devaddr||p.deveui||'')}</td><td>${esc(p.tipo)}</td><td>${p.f_mhz.toFixed(1)}</td><td>${p.sf}</td><td>${p.rssi}</td><td>${p.snr}</td><td>${p.toa_ms} ms</td></tr>`).join('')}
+
+const cl=mqtt.connect('ws://'+(location.hostname||'localhost')+':9001');
+cl.on('connect',()=>{$('st').textContent='MQTT: conectado a tab-broker (monitor_gateway.py)';cl.subscribe('planta/gateway/#')});
+cl.on('close',()=>$('st').textContent='MQTT: sin conexión');
+cl.on('message',(t,m)=>{let v;try{v=JSON.parse(m.toString())}catch{return}
+ if(t==='planta/gateway/up'){v.ch=v.bw_khz>=500?64:Math.round((v.f_mhz-902.3)/0.2);ultimo=v;pk.push(v);if(pk.length>60)pk.shift();cnt[v.ch]=(cnt[v.ch]||0)+1;
+  const mx=Math.max(...Object.values(cnt));CH.forEach(c=>{const k=cnt[c.n]||0;$('cv'+c.n).textContent=k;$('cb'+c.n).style.height=(2+90*k/mx)+'px';$('c'+c.n).className=c.n===v.ch?'last':''});
+  onda(v.nuestro);chart();tabla();lcd()}
+ else if(t==='planta/gateway/info'){info=v;$('kT').textContent=v.total;$('kN').textContent=v.nuestros;$('kA').textContent=v.ajenos}
+ else if(t==='planta/gateway/stats'){stats=v;lcd()}});
+}
+</script></html>

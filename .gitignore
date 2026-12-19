@@ -1,0 +1,19 @@
+# Secretos: nunca al repositorio
+firmware/Nodo_Tanque_V3/credenciales.h
+firmware/Planta_Heltec_V3/credenciales_wifi.h
+.env
+*.local
+
+# Compilaciones de Arduino
+firmware/**/build/
+
+# Estado de Node-RED en tiempo de ejecución (solo se versiona flows.json)
+nodered/data/*
+!nodered/data/flows.json
+
+# Python y varios
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+Thumbs.db

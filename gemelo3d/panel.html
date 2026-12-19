@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Centro de validación · Del campo al ERP</title>
+<script src="config.js"></script>
+<link rel="stylesheet" href="lib/fira.css">
+<style>
+/* Identidad DEET / UCuenca (Pag-Web-Deet): azul UC, azul señal, cian osciloscopio, Fira Sans */
+:root{--navy:#002856;--navy-d:#001a3a;--navy-dd:#00122a;--blue:#0a56ae;--sky:#b6cce7;--cyan:#5fd4ff;--paper:#f6f6f4;--gray:#6f6f6f;
+--ok:#39d98a;--warn:#ffc24b;--bad:#ff6b6b;--off:#6c7f99;--e:cubic-bezier(.16,1,.3,1);
+--mb:#ffb547;--ua:#5fd4ff;--mq:#7ee2a8;--lo:#c3a6ff;--udp:#ff9b7a;--rpc:#ffffff}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{background:var(--navy-dd)}
+body{font-family:'Fira Sans','Segoe UI',Arial,sans-serif;font-variant-numeric:lining-nums tabular-nums;color:#fff;-webkit-font-smoothing:antialiased;
+ background:radial-gradient(1200px 700px at 30% 0%,#0a3a78 0%,var(--navy) 38%,var(--navy-d) 70%,var(--navy-dd) 100%) fixed;min-height:100vh;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+.mos{position:fixed;inset:0 0 0 auto;width:360px;display:flex;gap:40px;justify-content:flex-end;pointer-events:none;z-index:0;opacity:.55;
+ -webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.mos i{display:block;width:var(--w);height:100%;opacity:var(--o);background:url(img/mosaico.svg) 0 0/100% auto repeat-y;animation:drift var(--d) linear infinite}
+@keyframes drift{to{background-position-y:calc(var(--w) * -17.1)}}
+.wrap{width:min(1680px,100% - 40px);margin-inline:auto;position:relative;z-index:2}
+
+/* Cabecera */
+.top{border-bottom:1px solid rgba(182,204,231,.18);background:linear-gradient(180deg,rgba(0,18,42,.75),rgba(0,18,42,.25))}
+.top .wrap{display:flex;align-items:center;gap:22px;padding-block:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:14px}
+.brand img{height:26px;filter:brightness(0) invert(1)}
+.brand span{font-size:12px;font-weight:600;letter-spacing:.11em;text-transform:uppercase;padding-left:14px;border-left:1px solid rgba(255,255,255,.35);color:var(--sky)}
+.nav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;font-size:14px;font-weight:500}
+.nav a{padding:7px 11px;opacity:.85;border:1px solid transparent;transition:border-color .3s,opacity .3s}
+.nav a:hover{opacity:1;border-color:rgba(255,255,255,.4)}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:7px 12px;border:1px solid rgba(255,255,255,.35);white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--off);flex:none}
+.dot.ok{background:var(--ok);box-shadow:0 0 0 0 rgba(57,217,138,.6);animation:pulse 2s infinite}
+.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+@keyframes pulse{70%{box-shadow:0 0 0 9px rgba(57,217,138,0)}100%{box-shadow:0 0 0 0 rgba(57,217,138,0)}}
+
+/* Título */
+.hero{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap;padding:22px 0 14px}
+.eb{font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--sky);display:flex;align-items:center;gap:12px}
+.eb i{width:40px;height:2px;background:currentColor}
+.h1{font-size:clamp(30px,3vw,44px);line-height:1;font-weight:700;letter-spacing:-.015em;margin-top:10px}
+.h1 em{font-style:italic;font-weight:300;color:var(--sky)}
+.hero .acc{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:10px;background:#fff;color:var(--navy);font:600 14px 'Fira Sans',sans-serif;padding:9px 16px;border:2px solid #fff;cursor:pointer;transition:transform .3s var(--e),box-shadow .3s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(0,10,30,.45)}
+.btn--ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
+.btn.on{background:var(--cyan);border-color:var(--cyan);color:var(--navy-dd)}
+
+/* Rejilla */
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(380px,1fr);gap:20px;padding-bottom:26px}
+@media(max-width:1150px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:linear-gradient(180deg,rgba(10,86,174,.16),rgba(0,26,58,.55));border:1px solid rgba(182,204,231,.22);padding:16px 18px;position:relative}
+.card h2{font-size:12.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--sky);display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.card h2 i{width:24px;height:2px;background:currentColor}
+.card h2 .r{margin-left:auto;letter-spacing:.02em;text-transform:none;font-weight:500;color:#d6e2f0}
+
+/* Pirámide */
+#pir{width:100%;height:auto;display:block;overflow:visible}
+#pir text{font-family:'Fira Sans','Segoe UI',sans-serif}
+.band{transition:fill .4s}
+.band:hover{fill:rgba(95,212,255,.10)}
+.lv{font-size:13px;font-weight:600;letter-spacing:.12em;fill:var(--sky)}
+.lvn{font-size:26px;font-weight:700;fill:#fff}
+.ts{font-size:11.5px;fill:#9fb6d3;font-style:italic;font-weight:300}
+.nn{font-size:12.5px;font-weight:600;fill:#fff}
+.ns{font-size:10.5px;fill:#b6cce7}
+.kv{font-size:12px;font-weight:600}
+.memo .lbl{opacity:0}.memo .band.seen .lbl,.memo g.seen .lbl{opacity:1}
+.lbl{transition:opacity .35s}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:#d6e2f0;margin-top:8px}
+.leg span{display:inline-flex;align-items:center;gap:7px}
+.leg b{width:18px;height:3px;border-radius:2px;background:var(--c)}
+.sim{position:absolute;top:14px;right:16px;font:700 11px/1 'Fira Sans';letter-spacing:.14em;padding:6px 9px;background:var(--warn);color:var(--navy-dd);display:none}
+body.ensayo .sim{display:block}
+
+/* Rúbrica */
+.rub{display:flex;flex-direction:column;gap:8px}
+.it{display:grid;grid-template-columns:30px 1fr auto;gap:4px 12px;align-items:start;padding:10px 12px;border:1px solid rgba(182,204,231,.16);background:rgba(0,18,42,.35);transition:border-color .4s,background .4s}
+.it.ok{border-color:rgba(57,217,138,.45)}.it.bad{border-color:rgba(255,107,107,.6);background:rgba(120,20,30,.25)}.it.warn{border-color:rgba(255,194,75,.5)}
+.it .n{width:30px;height:30px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);display:grid;place-items:center;font-weight:700;font-size:14px}
+.it.ok .n{background:var(--ok);border-color:var(--ok);color:var(--navy-dd)}
+.it.bad .n{background:var(--bad);border-color:var(--bad);color:#fff}
+.it.warn .n{background:var(--warn);border-color:var(--warn);color:var(--navy-dd)}
+.it b{font-size:15px;font-weight:600;display:block;line-height:1.25}
+.it .m{font-size:12.5px;color:#c9d8ea;margin-top:2px;line-height:1.35}
+.it .v{font-size:13px;font-weight:600;text-align:right;white-space:nowrap;padding-top:2px}
+.it .go{grid-column:2/4;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.it .go a,.it .go button{font:500 12px 'Fira Sans';padding:4px 9px;border:1px solid rgba(255,255,255,.35);color:#fff;background:transparent;cursor:pointer}
+.it .go a:hover,.it .go button:hover{border-color:#fff}
+.pts{display:flex;align-items:baseline;gap:10px;margin:2px 0 10px}
+.pts .big{font-size:40px;font-weight:700;line-height:1}
+.pts .of{font-size:15px;color:var(--sky)}
+.bar{height:6px;background:rgba(182,204,231,.18);margin-bottom:12px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--cyan));transition:width .8s var(--e)}
+.fx{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
+.fx div{border:1px solid rgba(182,204,231,.22);padding:7px 6px;text-align:center;font-size:12px;color:#c9d8ea}
+.fx div b{display:block;font-size:15px;color:#fff}
+.fx div.ok{border-color:var(--ok);background:rgba(57,217,138,.12)}
+.fx div.bad{border-color:var(--bad);background:rgba(255,107,107,.12)}
+
+/* Indicadores y registro */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:14px}
+@media(max-width:1150px){.kpis{grid-template-columns:repeat(3,1fr)}}
+.kpi{border-left:3px solid var(--c,var(--cyan));padding:4px 0 4px 12px}
+.kpi small{display:block;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--sky)}
+.kpi b{font-size:24px;font-weight:700;line-height:1.2}
+.kpi b{display:block}.kpi span{display:block;font-size:12px;color:#c9d8ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#log{font:12.5px/1.55 'Fira Sans';height:150px;overflow:hidden}
+#log div{display:grid;grid-template-columns:62px 82px 1fr;gap:8px;padding:3px 0;border-bottom:1px solid rgba(182,204,231,.10);animation:inn .5s var(--e)}
+#log .t{color:#9fb6d3}
+#log .p{font-weight:700;font-size:11px;letter-spacing:.06em;text-align:center;color:var(--navy-dd);background:var(--c);padding:1px 0;align-self:center}
+@keyframes inn{from{opacity:0;transform:translateY(-6px)}}
+/* Consola */
+.con{display:grid;grid-template-columns:minmax(300px,.8fr) minmax(0,1.6fr);gap:16px}
+@media(max-width:1150px){.con{grid-template-columns:minmax(0,1fr)}}
+.cg{margin-bottom:10px}.cg small{display:block;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--sky);margin-bottom:5px}
+.cb{display:flex;align-items:center;gap:8px;width:100%;text-align:left;font:500 13.5px 'Fira Sans',sans-serif;color:#fff;background:rgba(0,18,42,.35);border:1px solid rgba(182,204,231,.18);padding:7px 10px;margin-bottom:4px;cursor:pointer;transition:border-color .25s,background .25s}
+.cb:hover{border-color:#fff}.cb.run{border-color:var(--cyan);background:rgba(95,212,255,.12)}.cb .pl{color:var(--cyan);font-size:11px}
+.cb.w{border-color:rgba(255,194,75,.45)}.cb.w .pl{color:var(--warn)}.cb em{margin-left:auto;font-style:normal;font-size:11px;color:var(--warn)}
+.term{background:#000c1d;border:1px solid rgba(182,204,231,.2);display:flex;flex-direction:column;min-height:420px;max-height:560px}
+.term .bar2{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid rgba(182,204,231,.15);font-size:12px;color:#9fb6d3}
+.term .bar2 i{width:10px;height:10px;border-radius:50%;background:#2a4467}.term .bar2 span{margin-left:6px}
+.term .bar2 button{margin-left:auto;font:500 12px 'Fira Sans';background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35);padding:3px 9px;cursor:pointer}
+#tout{flex:1;overflow:auto;padding:10px 12px;font:12.5px/1.5 Consolas,'Cascadia Mono',monospace;color:#dfe9f5;white-space:pre-wrap;word-break:break-word}
+#tout .pr{color:#7ee2a8}#tout .cm{color:var(--cyan)}#tout .ok{color:#7ee2a8}#tout .er{color:#ff8b8b}#tout .mu{color:#7f97b5}
+#tout .es{display:block;color:#ffd27a;border-left:2px solid #ffd27a;padding-left:8px;margin:4px 0 14px;font-family:'Fira Sans',sans-serif;font-size:12.5px}
+#tout .cp{font:11px 'Fira Sans';color:#9fb6d3;background:transparent;border:1px solid rgba(182,204,231,.3);padding:0 6px;margin-left:8px;cursor:pointer}
+footer{font-size:12px;color:#9fb6d3;padding:0 0 22px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="mos" aria-hidden="true"><i style="--w:70px;--o:.18;--d:60s"></i><i style="--w:110px;--o:.12;--d:90s"></i></div>
+
+<header class="top"><div class="wrap">
+ <div class="brand"><span>MCIE · Informática Industrial</span></div>
+ <nav class="nav">
+  <a href="index.html" target="_blank">Gemelo 3D</a><a href="tanque.html" target="_blank">Tanque TR-01</a><a href="flujo.html" target="_blank">Tramas</a>
+  <a href="gateway.html" target="_blank">Gateway</a><a id="lnkNR" target="_blank">Tablero Node-RED</a><a id="lnkOdoo" target="_blank">Odoo</a><a id="lnkCS" target="_blank">ChirpStack</a>
+  <a href="gateway_conf.html" target="_blank">Gateway (config.)</a>
+ </nav>
+ <span class="chip"><span class="dot" id="dMq"></span><span id="tMq">MQTT conectando…</span></span>
+</div></header>
+
+<main class="wrap">
+ <section class="hero">
+  <div>
+   <div class="eb"><i></i>Práctica Final · Centro de validación</div>
+   <h1 class="h1">Del campo al ERP, <em>en vivo</em></h1>
+  </div>
+  <div class="acc">
+   <button class="btn btn--ghost" id="bMemo" title="Oculta los nombres de la pirámide para repasarla de memoria; pulsa cada nivel para descubrirlo">Pirámide de memoria</button>
+   <button class="btn btn--ghost" id="bEns" title="Anima paquetes de ejemplo SOLO en esta pantalla (no publica nada). Útil sin gateway o con los servicios apagados">Modo ensayo</button>
+   <button class="btn" id="bUa" title="Abre UaExpert con el proyecto PF_Bombeo (requiere el lanzador)">◉ Abrir UaExpert</button>
+  </div>
+ </section>
+
+ <div class="grid">
+  <section class="card">
+   <span class="sim">ENSAYO · DATOS SIMULADOS EN PANTALLA</span>
+   <h2><i></i>Pirámide CIM · ISA-95 / IEC 62264-1<span class="r" id="rEdad">—</span></h2>
+   <svg id="pir" viewBox="0 0 1000 690" role="img" aria-label="Pirámide CIM con los equipos del proyecto y los paquetes que viajan entre ellos"></svg>
+   <div class="leg">
+    <span style="--c:var(--mb)"><b></b>Modbus TCP :502 (WiFi)</span><span style="--c:var(--ua)"><b></b>OPC UA :4840</span>
+    <span style="--c:var(--mq)"><b></b>MQTT :1883</span><span style="--c:var(--lo)"><b></b>LoRaWAN 915 MHz</span>
+    <span style="--c:var(--udp)"><b></b>UDP 1700</span><span style="--c:var(--rpc)"><b></b>JSON-RPC :8069</span>
+   </div>
+   <div class="kpis">
+    <div class="kpi" style="--c:var(--mb)"><small>Presión P1</small><b id="kP">—</b><span id="kPc">cuentas</span></div>
+    <div class="kpi" style="--c:var(--mb)"><small>Bomba B-101</small><b id="kB">—</b><span id="kBa">alarma —</span></div>
+    <div class="kpi" style="--c:var(--lo)"><small>Nivel TR-01</small><b id="kN">—</b><span id="kNv">V-01 —</span></div>
+    <div class="kpi" style="--c:var(--lo)"><small>Temperatura</small><b id="kT">—</b><span id="kTq">RSSI —</span></div>
+    <div class="kpi" style="--c:var(--rpc)"><small>Solicitudes Odoo</small><b id="kO">—</b><span id="kOd">abiertas</span></div>
+    <div class="kpi" style="--c:var(--ua)"><small>Antigüedad</small><b id="kA">—</b><span id="kAt">EB-01 · TR-01</span></div>
+   </div>
+   <h2 style="margin-top:18px"><i></i>Últimos paquetes<span class="r" id="rCnt">0 vistos</span></h2>
+   <div id="log"></div>
+  </section>
+
+  <aside style="display:flex;flex-direction:column;gap:20px">
+   <section class="card">
+    <h2><i></i>Rúbrica · funciones en vivo<span class="r">se comprueba solo</span></h2>
+    <div class="pts"><span class="big" id="pts">0</span><span class="of">/ 34 pts de F1–F5 demostrables ahora</span></div>
+    <div class="bar"><i id="ptsBar"></i></div>
+    <div class="fx" id="fx"></div>
+    <h2 style="margin-top:4px"><i></i>Tabla PF.11 · en el orden del docente</h2>
+    <div class="rub" id="rub"></div>
+   </section>
+
+  </aside>
+ </div>
+ <section class="card" id="consola" style="margin-bottom:22px">
+  <h2><i></i>Consola · comandos de validación<span class="r">se ejecutan en este PC a través del lanzador · solo una lista fija</span></h2>
+  <div class="con">
+   <div id="clist"><div class="m" style="font-size:13px;color:#c9d8ea">Cargando comandos del lanzador…</div></div>
+   <div class="term"><div class="bar2"><i></i><i></i><i></i><span>PowerShell · proyecto_pf</span><button id="tClr">Limpiar</button></div><div id="tout"><span class="mu">Elige un comando a la izquierda: aquí verás el comando tal como se escribe, lo que devuelve y lo que se espera ver.</span>
+</div></div>
+  </div>
+ </section>
+ <footer>Universidad de Cuenca · Departamento de Eléctrica, Electrónica y Telecomunicaciones · Esta pantalla solo escucha el broker (MQTT por WebSocket :9001): no escribe en el PLC, en ChirpStack ni en Odoo.</footer>
+</main>
+
+<script src="lib/mqtt.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const H=location.hostname||'localhost';
+$('lnkNR').href=`http://${H}:1880/ui`;$('lnkOdoo').href=`http://${H}:8069/web`;$('lnkCS').href=`http://${H}:8089`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NS='http://www.w3.org/2000/svg',svg=$('pir');
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const txt=(x,y,s,cls,p=svg,anchor='middle')=>{const t=el('text',{x,y,class:cls,'text-anchor':anchor},p);t.textContent=s;return t};
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const PC={mb:css('--mb'),ua:css('--ua'),mq:css('--mq'),lo:css('--lo'),udp:css('--udp'),rpc:css('--rpc'),io:'#b6cce7'};
+const PN={mb:'MODBUS',ua:'OPC UA',mq:'MQTT',lo:'LORA',udp:'UDP 1700',rpc:'JSON-RPC',io:'E/S'};
+
+/* ---------- Pirámide ---------- */
+const CX=572,Y0=24,Y1=670,HW0=104,HW1=410,hw=y=>HW0+(y-Y0)*(HW1-HW0)/(Y1-Y0);
+const LV=[
+ {k:'N4',n:'ERP',y:[Y0,138],t:'horas – días',d:'¿Se repara? ¿Con qué prioridad?'},
+ {k:'N3',n:'MES',y:[138,246],t:'minutos',d:'¿La alarma dura? ¿Ya hay solicitud?'},
+ {k:'N2',n:'SUPERVISIÓN',y:[246,420],t:'segundos',d:'¿Hay datos? ¿Qué tan viejos?'},
+ {k:'N1',n:'CONTROL',y:[420,540],t:'milisegundos',d:'¿Paro la bomba? (protección local)'},
+ {k:'N0',n:'CAMPO',y:[540,Y1],t:'continuo',d:'Sensores y actuadores'}];
+const defs=el('defs',{});
+const gr=el('linearGradient',{id:'gB',x1:0,y1:0,x2:0,y2:1},defs);el('stop',{offset:0,'stop-color':'#0a56ae','stop-opacity':.30},gr);el('stop',{offset:1,'stop-color':'#001a3a','stop-opacity':.15},gr);
+const fl=el('filter',{id:'glow',x:'-50%',y:'-50%',width:'200%',height:'200%'},defs);el('feGaussianBlur',{stdDeviation:3,result:'b'},fl);const fm=el('feMerge',{},fl);el('feMergeNode',{in:'b'},fm);el('feMergeNode',{in:'SourceGraphic'},fm);
+const gBands=el('g',{});
+LV.forEach((L,i)=>{const [a,b]=L.y,g=el('g',{class:'bandg'},gBands);
+ const pts=`${CX-hw(a)},${a} ${CX+hw(a)},${a} ${CX+hw(b)},${b} ${CX-hw(b)},${b}`;
+ const p=el('polygon',{points:pts,class:'band',fill:i%2?'rgba(0,26,58,.35)':'url(#gB)',stroke:'rgba(182,204,231,.35)','stroke-width':1},g);
+ const my=a+(b-a)/2;el('line',{x1:8,y1:a,x2:8,y2:b-6,stroke:'rgba(182,204,231,.35)','stroke-width':2},g);
+ txt(20,my-10,L.k,'lvn',g,'start');txt(20,my+8,L.n,'lv lbl',g,'start');txt(20,my+24,L.t,'ts lbl',g,'start');
+ el('title',{},g).textContent=L.k+' '+L.n+' · '+L.t+' · '+L.d;
+ g.addEventListener('click',()=>g.classList.add('seen'));L.g=g});
+// frontera OT / IT
+el('line',{x1:8,y1:138,x2:992,y2:138,stroke:'#ff6b6b','stroke-width':1.6,'stroke-dasharray':'7 6'});
+const fr=el('g',{});el('rect',{x:840,y:126,width:150,height:22,fill:'#00122a',stroke:'#ff6b6b','stroke-width':1},fr);
+txt(915,141,'FRONTERA  IT ▲ | ▼ OT','lv',fr).setAttribute('style','fill:#ff9b9b;font-size:10.5px');
+
+// nodos: id: [x,y,sigla,nombre,detalle,estilo]
+const N={
+ odoo:[572,80,'ERP','Odoo 17 · Mantenimiento',':8069 · equipos B-101 y TR-01','w','r'],
+ mes:[572,192,'MES','Node-RED «Gestión»','reglas R1 · R2 · antiduplicado','','r'],
+ opc:[330,352,'UA','Pasarela OPC UA','opcua-py 172.28.0.21:4840','','r'],
+ nr:[520,290,'NR','Tablero Node-RED','192.168.1.203:1880/ui','','r'],
+ br:[610,372,'MQ','tab-broker','192.168.1.50:1883','','r'],
+ cs:[790,296,'LNS','ChirpStack','192.168.1.81 · :8089','','r'],
+ gw:[850,412,'GW','Gateway Microchip','192.168.10.70','','r'],
+ plc:[330,480,'PLC','PLC EB-01 (Heltec)','192.168.1.100:502 · WiFi','','r'],
+ tr:[730,482,'TR','Nodo TR-01 (Heltec)','LoRaWAN US915 · clase A','','r'],
+ p1:[250,598,'P1','Presión P1','','','b'],
+ rl:[410,598,'M','Bomba B-101','','','b'],
+ lt:[660,598,'LT','Nivel','','','b'],
+ tt:[780,598,'TT','Temperatura','','','b'],
+ v1:[898,598,'V','Válvula V-01','','','b']};
+const LK=[ // [desde,hasta,protocolo,curvatura]
+ ['p1','plc','io',0],['plc','rl','io',0],['plc','opc','mb',-.12],['opc','nr','ua',.1],['nr','br','mq',.1],['br','nr','mq',.1],['nr','mes','mq',0],
+ ['mes','odoo','rpc',.12],['odoo','mes','rpc',.12],['lt','tr','io',0],['tt','tr','io',0],['tr','v1','io',.1],
+ ['tr','gw','lo',-.15],['gw','cs','udp',.15],['cs','br','mq',.12],['br','cs','mq',.12],['cs','gw','udp',.15],['gw','tr','lo',-.15]];
+const gLinks=el('g',{}),gNodes=el('g',{}),gPk=el('g',{});
+const PATH={};
+const pathD=(a,b,c)=>{const [x1,y1]=N[a],[x2,y2]=N[b];const mx=(x1+x2)/2-(y2-y1)*c,my=(y1+y2)/2+(x2-x1)*c;return `M${x1},${y1} Q${mx},${my} ${x2},${y2}`};
+LK.forEach(([a,b,p,c])=>{const rev=PATH[b+'>'+a];
+ const d=pathD(a,b,c);const ln=el('path',{d,fill:'none',stroke:PC[p],'stroke-width':p==='io'?1.2:1.8,'stroke-opacity':rev?0:.55,'stroke-dasharray':p==='lo'||p==='io'?'3 6':(p==='udp'?'8 5':'none')},gLinks);
+ PATH[a+'>'+b]=ln});
+// etiquetas de los enlaces principales
+[['plc','opc','Modbus TCP · FC03/FC06',-12,0,'end'],['opc','nr','OPC UA',-10,0,'end'],['tr','gw','LoRa 915 MHz',-8,8,'end'],['gw','cs','UDP 1700',10,0,'start'],['mes','odoo','JSON-RPC',-12,0,'end'],['cs','br','MQTT',8,10,'start']].forEach(([a,b,s,dx,dy,an])=>{
+ const p=PATH[a+'>'+b],m=p.getPointAtLength(p.getTotalLength()/2);const t=txt(m.x+dx,m.y+dy,s,'ns lbl',gLinks,an);t.setAttribute('style','font-size:10px;fill:#d6e2f0;paint-order:stroke;stroke:#001a3a;stroke-width:3px')});
+const KV={};
+for(const k in N){const [x,y,s,n,d,st]=N[k];const g=el('g',{class:'nd'},gNodes);const r=k==='odoo'?32:(['p1','rl','lt','tt','v1'].includes(k)?20:27);
+ if(st==='w'){el('circle',{cx:x,cy:y,r:r+7,fill:'none',stroke:'rgba(255,255,255,.35)'},g);el('circle',{cx:x,cy:y,r,fill:'#fff'},g);txt(x,y+5,s,'',g).setAttribute('style','font-size:15px;font-weight:700;fill:#002856')}
+ else{const c=el('circle',{cx:x,cy:y,r,fill:'#0a2c5e',stroke:'#fff','stroke-width':1.4},g);N[k].c=c;txt(x,y+4.5,s,'',g).setAttribute('style',`font-size:${r<24?11.5:13}px;font-weight:700;fill:#fff`)}
+ if(N[k][6]==='r'){const lx=x+r+10;txt(lx,y-6,n,'nn lbl',g,'start');txt(lx,y+8,d,'ns lbl',g,'start');KV[k]=txt(lx,y+23,'','kv',g,'start')}
+ else{const ly=y+r+15;txt(x,ly,n,'nn lbl',g);KV[k]=txt(x,ly+15,'','kv',g)}
+ g.addEventListener('click',()=>g.classList.add('seen'))}
+// estado por nodo (valor en vivo bajo cada equipo)
+const setKV=(k,s,col='#5fd4ff')=>{KV[k].textContent=s;KV[k].setAttribute('fill',col)};
+
+/* ---------- Paquetes ---------- */
+const vuelo={};let ensayo=false;
+function pk(a,b,p,label,ms=900){
+ const P=PATH[a+'>'+b];if(!P)return;const key=a+b;vuelo[key]=vuelo[key]||0;if(vuelo[key]>2)return;vuelo[key]++;
+ const L=P.getTotalLength(),g=el('g',{filter:'url(#glow)'},gPk);
+ el('circle',{r:6.5,fill:PC[p],stroke:'#fff','stroke-width':1.5},g);
+ if(label){const w=Math.min(190,label.length*6.1+14);el('rect',{x:10,y:-10,width:w,height:19,fill:'#00122a',stroke:PC[p],'stroke-width':1},g);
+  const t=el('text',{x:16,y:4,'font-size':11,fill:'#fff'},g);t.textContent=label.slice(0,30)}
+ const t0=performance.now();
+ (function f(n){const k=Math.min(1,(n-t0)/ms),e=k<.5?2*k*k:1-((-2*k+2)**2)/2;const q=P.getPointAtLength(L*e);
+  g.setAttribute('transform',`translate(${q.x},${q.y})`);if(k<1)requestAnimationFrame(f);else{g.remove();vuelo[key]--}})(t0);
+ const c=N[b]&&N[b].c;if(c){setTimeout(()=>{c.setAttribute('stroke',PC[p]);c.setAttribute('stroke-width',3);setTimeout(()=>{c.setAttribute('stroke','#fff');c.setAttribute('stroke-width',1.4)},260)},ms)}}
+const after=(ms,f)=>setTimeout(f,ms);
+let nPk=0;
+function log(p,s){nPk++;$('rCnt').textContent=nPk+' vistos';const d=document.createElement('div');
+ d.innerHTML=`<span class="t">${new Date().toLocaleTimeString('es-EC',{hour12:false})}</span><span class="p" style="--c:${PC[p]}">${PN[p]}</span><span>${esc(s)}</span>`;
+ const lg=$('log');lg.prepend(d);while(lg.children.length>6)lg.lastChild.remove()}
+const cada={};const cadaMs=(k,ms)=>{const n=Date.now();if(cada[k]&&n-cada[k]<ms)return false;cada[k]=n;return true};
+
+/* ---------- Estado de la planta ---------- */
+const S={tP:0,tT:0,tMb:0,tErp:0,tGw:0,pres:null,bomba:null,alarma:null,nivel:null,temp:null,almT:null,rssi:null,snr:null,valv:null,lshh:0,abiertas:null,ult:null,real:false};
+const bar=c=>(c*10/1023).toFixed(1);
+
+function onMsg(t,s,simulado){
+ let v=null;try{v=JSON.parse(s)}catch{}
+ if(!simulado)S.real=true;
+ if(t==='planta/trafico/modbus'&&v){S.tMb=Date.now();
+  const fc='FC'+String(v.fc).padStart(2,'0'),hr=v.addr!=null?'HR'+v.addr:'';
+  if(v.dir==='req'){pk('opc','plc','mb',`${fc} ${hr}${v.qty?'×'+v.qty:''}${v.fc===6?'='+v.vals:''}`,450);if(cadaMs('lmb',4000))log('mb',`petición ${fc} ${hr} · tid ${v.tid}`)}
+  else{pk('plc','opc','mb',`${hr} = ${v.vals??''}`,450)}
+  return}
+ if(t==='planta/bombeo/presion'){S.pres=+s;S.tP=Date.now();
+  if(Date.now()-S.tMb>3000)pk('plc','opc','mb','FC03 HR0 = '+s,450);
+  after(Date.now()-S.tMb>3000?450:0,()=>{pk('opc','nr','ua','Presion = '+s,650);after(650,()=>pk('nr','br','mq','bombeo/presion',600))});
+  if(cadaMs('p1',3500))pk('p1','plc','io',bar(+s)+' bar',700);
+  if(cadaMs('lp',5000))log('ua',`Bombeo.Presion = ${s} (Good) → planta/bombeo/presion`);return}
+ if(t==='planta/bombeo/bomba'){S.bomba=+s;pk('plc','rl','io',+s?'R0 = 1 marcha':'R0 = 0 paro',700);log('ua','Bombeo.Bomba = '+s);return}
+ if(t==='planta/bombeo/alarma'){const a=+s;if(a&&!S.alarma)log('ua','Bombeo.Alarma = 1 · el PLC paró la bomba');S.alarma=a;return}
+ if(t==='planta/gateway/up'&&v&&v.nuestro){S.tGw=Date.now();pk('tr','gw','lo',`${v.tipo||'up'} SF${v.sf} ${v.bytes}B`,900);after(900,()=>pk('gw','cs','udp','PUSH_DATA',650));
+  log('lo',`TR-01 → gateway · SF${v.sf} · ${v.f_mhz?v.f_mhz.toFixed(1):''} MHz · RSSI ${v.rssi} dBm`);return}
+ if(/^application\/.+\/event\/up$/.test(t)&&v){const o=v.object||{};
+  const sinGw=Date.now()-S.tGw>20000;let d=0;
+  if(sinGw){pk('lt','tr','io',o.nivel+' %',600);pk('tt','tr','io',o.temperatura+' °C',600);after(600,()=>pk('tr','gw','lo','up 10 B · SF7',900));after(1500,()=>pk('gw','cs','udp','PUSH_DATA',650));d=2150}
+  after(d,()=>{pk('cs','br','mq','event/up',700);after(700,()=>pk('br','nr','mq',`nivel ${o.nivel} %`,650));
+   if(o.alarma_nivel||o.alarma_temp)after(1350,()=>pk('nr','mes','mq','R2 · alarma',600))});
+  log('mq',`ChirpStack: up fCnt ${v.fCnt??''} · nivel ${o.nivel} % · T ${o.temperatura} °C`);return}
+ if(/^application\/.+\/command\/down$/.test(t)){pk('br','cs','mq','command/down',650);after(3000,()=>{pk('cs','gw','udp','PULL_RESP',600);after(600,()=>pk('gw','tr','lo','bajada fPort 10',900))});
+  log('lo','bajada LoRaWAN encolada (fPort 10: nivel + flags de bomba y V-01)');return}
+ if(t==='planta/lorawan/nivel'){S.nivel=+s;S.tT=Date.now();return}
+ if(t==='planta/lorawan/temperatura'){S.temp=+s;return}
+ if(t==='planta/lorawan/alarma'){S.almT=+s;return}
+ if(t==='planta/lorawan/calidad'&&v){S.rssi=v.rssi;S.snr=v.snr;return}
+ if(t==='planta/tanque/valvula'){S.valv=+s;pk('tr','v1','io',+s?'V-01 abre':'V-01 cierra',700);return}
+ if(t==='planta/tanque/enclavamiento'&&v){if(v.lshh&&!S.lshh)log('lo','LSHH > 90 %: V-01 cerrada por enclavamiento');S.lshh=v.lshh;return}
+ if(t==='planta/erp/abiertas'&&Array.isArray(v)){S.abiertas=v;S.tErp=Date.now();
+  if(cadaMs('erp',4500)){pk('mes','odoo','rpc','search_read',600);after(600,()=>pk('odoo','mes','rpc',v.length+' abiertas',600))}return}
+ if(t==='planta/erp/solicitud'&&v){S.ult=v;const r=v.equipo==='B-101'?'R1':'R2';
+  pk('nr','mes','mq','regla '+r,550);after(550,()=>pk('mes','odoo','rpc','search_count → 0',700));after(1250,()=>pk('mes','odoo','rpc','create',600));after(1850,()=>pk('odoo','mes','rpc','#'+v.id,600));
+  log('rpc',`Odoo creó la solicitud #${v.id} para ${v.equipo} (${r})`);return}
+}
+
+/* ---------- Rúbrica (Tabla PF.11) ---------- */
+const F=[{k:'F1',n:'Modbus',p:6},{k:'F2',n:'OPC UA',p:6},{k:'F3',n:'LoRaWAN',p:8},{k:'F4',n:'Tablero',p:6},{k:'F5',n:'Odoo',p:8}];
+$('fx').innerHTML=F.map(f=>`<div id="fx${f.k}"><b>${f.k}</b>${f.n} · ${f.p}</div>`).join('');
+const R=[
+ {id:1,t:'Dato de la bomba',m:'El docente mueve P1: cambia en Modbus, UaExpert y el tablero.',go:[['▶ Modbus FC03','#cmd:modbus'],['▶ FC06 marcha','#cmd:fc06on'],['Panel PLC','http://192.168.1.100'],['UaExpert','#ua']]},
+ {id:2,t:'Solicitud sin duplicados',m:'Se fuerza dos veces la alarma: una sola solicitud abierta por equipo.',go:[['▶ Odoo JSON-RPC','#cmd:odoo'],['Odoo',()=>`http://${H}:8069/web`],['Gemelo · V-01','index.html']]},
+ {id:3,t:'Dato del tanque',m:'Se espera un ascendente: ChirpStack → broker → tablero.',go:[['▶ Esperar ascendente','#cmd:up'],['ChirpStack',()=>`http://${H}:8089`],['Panel TR-01','tanque.html']]},
+ {id:4,t:'UaExpert: Bombeo.Presion en Good',m:'NodeId ns=2;s=Bombeo.Presion · UInt16 · CurrentRead.',go:[['▶ Leer por OPC UA','#cmd:opcua'],['Abrir UaExpert','#ua']]},
+ {id:5,t:'Pirámide CIM de memoria',m:'Pulsa «Pirámide de memoria» y descubre cada nivel al explicarlo.',go:[['Practicar','#memo']]},
+ {id:6,t:'Fallo provocado: PLC sin red',m:'Panel del PLC → Desconectar: EB-01 SIN DATOS a los ~10 s, TR-01 sigue, Odoo no crea nada.',go:[['▶ Vigilante','#cmd:vigia'],['▶ Log OPC UA','#cmd:logopc'],['Panel PLC','http://192.168.1.100'],['Tablero','#nr']]}];
+$('rub').innerHTML=R.map(r=>`<div class="it" id="it${r.id}"><span class="n">${r.id}</span><div><b>${r.t}</b><div class="m">${r.m}</div></div><span class="v" id="v${r.id}">—</span>
+ <div class="go">${r.go.map(([n,u],i)=>`<a data-go="${r.id}-${i}" target="_blank">${n}</a>`).join('')}</div></div>`).join('');
+R.forEach(r=>r.go.forEach(([n,u],i)=>{const a=document.querySelector(`[data-go="${r.id}-${i}"]`);
+ if(u==='#ua'){a.removeAttribute('target');a.href='#';a.onclick=e=>{e.preventDefault();abrirUa()}}
+ else if(u==='#memo'){a.removeAttribute('target');a.href='#';a.onclick=e=>{e.preventDefault();$('bMemo').click()}}
+ else if(u==='#nr'){a.href=`http://${H}:1880/ui`}
+ else if(u.startsWith&&u.startsWith('#cmd:')){a.removeAttribute('target');a.href='#consola';a.onclick=e=>{e.preventDefault();$('consola').scrollIntoView({behavior:'smooth'});correr(u.slice(5))}}
+ else a.href=typeof u==='function'?u():u}));
+const st=(id,c,v)=>{const it=$('it'+id);it.classList.remove('ok','warn','bad');if(c)it.classList.add(c);$('v'+id).textContent=v;$('v'+id).style.color=c==='ok'?'#39d98a':c==='bad'?'#ff6b6b':c==='warn'?'#ffc24b':'#9fb6d3'};
+const edad=t=>t?(Date.now()-t)/1000:Infinity;
+const fmtE=s=>s===Infinity?'—':s<10?s.toFixed(1)+' s':Math.round(s)+' s';
+let memoVisto=false;
+
+function tick(){
+ const eB=edad(S.tP),eT=edad(S.tT),eM=edad(S.tMb),eE=edad(S.tErp);
+ const bOk=eB<3,tOk=eT<30,mbOk=eM<3||bOk,erpOk=eE<15;
+ // duplicados por equipo
+ let dup=0,porEq={};if(S.abiertas){S.abiertas.forEach(a=>{porEq[a.equipo]=(porEq[a.equipo]||0)+1});dup=Object.values(porEq).filter(n=>n>1).length}
+ // 1 dato de la bomba
+ st(1,bOk?'ok':(S.tP?'bad':''),bOk?`P1 ${bar(S.pres)} bar · ${fmtE(eB)}`:(S.tP?'sin datos':'esperando'));
+ // 2 sin duplicados
+ st(2,!erpOk?(S.tErp?'warn':''):(dup?'bad':'ok'),!erpOk?(S.tErp?'Odoo sin listar':'esperando'):dup?`${dup} equipo(s) con duplicado`:`${S.abiertas.length} abierta(s) · 0 duplicados`);
+ // 3 dato del tanque
+ st(3,tOk?'ok':(S.tT?'bad':''),tOk?`nivel ${S.nivel.toFixed(1)} % · ${fmtE(eT)}`:(S.tT?'sin datos > 30 s':'esperando ascendente'));
+ // 4 OPC UA Good (Node-RED solo publica Presion con la suscripción en Good)
+ st(4,bOk?'ok':(S.tP?'bad':''),bOk?'Good':(S.tP?'BadNoCommunication':'—'));
+ // 5 pirámide
+ st(5,memoVisto?'ok':'',memoVisto?'repasada':'de memoria');
+ // 6 fallo provocado
+ if(S.tP&&!bOk&&eB>10)st(6,tOk?'ok':'warn',tOk?'EB-01 SIN DATOS · TR-01 sigue':'EB-01 SIN DATOS');
+ else st(6,bOk?'':'',bOk?'listo para provocar':'—');
+ // F1..F5
+ const fOk={F1:mbOk,F2:bOk,F3:tOk,F4:bOk&&tOk,F5:erpOk&&!dup};let pts=0;
+ F.forEach(f=>{const d=$('fx'+f.k);d.className=fOk[f.k]?'ok':((f.k==='F5'&&dup)?'bad':'');if(fOk[f.k])pts+=f.p});
+ $('pts').textContent=pts;$('ptsBar').style.width=(pts/34*100)+'%';
+ // indicadores
+ $('kP').textContent=S.pres!=null?bar(S.pres)+' bar':'—';$('kPc').textContent=S.pres!=null?S.pres+' cuentas (HR0)':'cuentas';
+ $('kB').textContent=S.bomba==null?'—':S.bomba?'EN MARCHA':'PARADA';$('kB').style.color=S.bomba?'#39d98a':'#fff';
+ $('kBa').textContent='alarma '+(S.alarma==null?'—':S.alarma?'ACTIVA':'0');$('kBa').style.color=S.alarma?'#ff6b6b':'';
+ $('kN').textContent=S.nivel!=null?S.nivel.toFixed(1)+' %':'—';$('kNv').textContent='V-01 '+(S.valv==null?'—':S.valv?'abierta':'cerrada')+(S.lshh?' · LSHH':'');
+ $('kT').textContent=S.temp!=null?S.temp.toFixed(1)+' °C':'—';$('kTq').textContent=S.rssi!=null?`RSSI ${S.rssi} dBm · SNR ${S.snr}`:'RSSI —';
+ $('kO').textContent=S.abiertas?S.abiertas.length:'—';$('kOd').textContent=S.abiertas?(dup?'¡duplicadas! ciérralas':'abiertas · sin duplicar'):'abiertas';$('kOd').style.color=dup?'#ff6b6b':'';
+ $('kA').textContent=`${fmtE(eB)} · ${fmtE(eT)}`;
+ $('rEdad').textContent=`EB-01 ${bOk?'al día':S.tP?'SIN DATOS':'—'} · TR-01 ${tOk?'al día':S.tT?'SIN DATOS':'—'}`;
+ // valores bajo cada equipo
+ setKV('plc',S.tP?(bOk?(S.alarma?'ALARMA · bomba parada':S.bomba?'bomba en marcha':'bomba parada'):'sin comunicación'):'',S.alarma||!bOk?'#ff6b6b':'#5fd4ff');
+ setKV('opc',S.tP?(bOk?'Good':'BadNoCommunication'):'',bOk?'#39d98a':'#ff6b6b');
+ setKV('nr',(S.tP||S.tT)?`EB-01 ${fmtE(eB)} · TR-01 ${fmtE(eT)}`:'');
+ setKV('tr',S.tT?(tOk?`nivel ${S.nivel.toFixed(1)} %`+(S.almT?' · ALARMA':''):'sin datos'):'',S.almT||!tOk?'#ff6b6b':'#5fd4ff');
+ setKV('odoo',S.abiertas?`${S.abiertas.length} abierta(s)`+(dup?' · DUPLICADO':''):'',dup?'#ff6b6b':'#002856');
+ KV.odoo.setAttribute('fill',dup?'#ff6b6b':'#5fd4ff');
+ setKV('mes',S.ult?`última: #${S.ult.id} ${S.ult.equipo}`:'');
+ setKV('p1',S.pres!=null?bar(S.pres)+' bar':'');setKV('rl',S.bomba==null?'':S.bomba?'marcha':'paro',S.bomba?'#39d98a':'#9fb6d3');
+ setKV('lt',S.nivel!=null?S.nivel.toFixed(1)+' %':'');setKV('tt',S.temp!=null?S.temp.toFixed(1)+' °C':'');
+ setKV('v1',S.valv==null?'':S.valv?'abierta':(S.lshh?'cerrada · LSHH':'cerrada'),S.lshh?'#ffc24b':'#9fb6d3');
+}
+setInterval(tick,500);tick();
+
+/* ---------- MQTT (solo suscripción) ---------- */
+let cl=null;
+try{cl=mqtt.connect(`ws://${H}:9001`,{reconnectPeriod:4000,connectTimeout:5000});
+ cl.on('connect',()=>{$('dMq').className='dot ok';$('tMq').textContent='MQTT en vivo · tab-broker';cl.subscribe(['planta/#','application/+/device/+/event/up','application/+/device/+/command/down'])});
+ cl.on('close',()=>{$('dMq').className='dot bad';$('tMq').textContent='MQTT sin conexión'});
+ cl.on('message',(t,m)=>{if(!ensayo)onMsg(t,m.toString(),false)});
+}catch(e){$('dMq').className='dot bad';$('tMq').textContent='MQTT no disponible'}
+
+/* ---------- Botones ---------- */
+$('bMemo').onclick=()=>{const on=svg.classList.toggle('memo');$('bMemo').classList.toggle('on',on);
+ if(on){svg.querySelectorAll('.seen').forEach(g=>g.classList.remove('seen'))}else memoVisto=true;tick()};
+async function abrirUa(){try{const r=await (await fetch('http://127.0.0.1:8888/api/uaexpert',{method:'POST',headers:{'X-PF':'1'}})).json();log('ua',r.msg)}
+ catch(e){alert('Conecta UaExpert (u otro cliente OPC UA) a opc.tcp://localhost:4840/lab/ y arrastra ns=2;s=Bombeo.* a la vista Data Access. (Este botón abre UaExpert solo con el lanzador local de Windows, que no se incluye en el repositorio.)')}}
+$('bUa').onclick=abrirUa;
+
+/* ---------- Consola: el lanzador ejecuta solo su lista fija de comandos ---------- */
+const LZ='http://127.0.0.1:8888';let CM=[];
+const G={0:'Infraestructura · Docker y puertos',1:'1 · Dato de la bomba (Modbus)',2:'2 · Sin duplicados (Odoo)',3:'3 · Dato del tanque (LoRaWAN → MQTT)',4:'4 · OPC UA en Good',6:'6 · Fallo provocado'};
+async function cargarCmds(){try{CM=await (await fetch(LZ+'/api/cmds')).json();
+  const gs=[1,2,3,4,6,0];$('clist').innerHTML=gs.map(g=>{const xs=CM.filter(c=>c.g===g);if(!xs.length)return'';
+   return `<div class="cg"><small>${G[g]}</small>${xs.map(c=>`<button class="cb ${c.escribe?'w':''}" id="cb_${c.id}" title="${esc(c.ver)}"><span class="pl">▶</span>${esc(c.t)}${c.escribe?'<em>escribe en el PLC</em>':''}</button>`).join('')}</div>`}).join('');
+  CM.forEach(c=>$('cb_'+c.id).onclick=()=>correr(c.id))}
+ catch(e){$('clist').innerHTML='<div style="font-size:13px;color:#ffc24b">Estos botones ejecutan comandos con un lanzador local (no incluido). Córrelos a mano desde la raíz del repositorio: <b>python herramientas/mbpoll_py.py --veces 1</b> (Modbus FC03), <b>python herramientas/mbpoll_py.py --escribir 4 1</b> (FC06 marcha), <b>docker compose logs -f node-red</b>.</div>';}}
+cargarCmds();
+const tw=(h)=>{const o=$('tout');o.insertAdjacentHTML('beforeend',h);o.scrollTop=o.scrollHeight};
+async function correr(id){const c=CM.find(x=>x.id===id);if(!c){tw('<span class="er">El lanzador no está disponible.</span>\n');return}
+ if(c.escribe&&!confirm('Este comando ESCRIBE en el PLC ('+c.t+').\n\n'+c.ver+'\n\n¿Ejecutar?'))return;
+ const b=$('cb_'+id);b&&b.classList.add('run');const k='r'+Date.now();
+ tw(`<span class="pr">PS proyecto_pf&gt;</span> <span class="cm">${esc(c.ver)}</span><button class="cp" data-c="${esc(c.ver)}">copiar</button>\n<span class="mu" id="${k}">ejecutando…</span>\n`);
+ try{const r=await (await fetch(LZ+'/api/cmd/'+id,{method:'POST',headers:{'X-PF':'1'}})).json();
+  $(k).outerHTML=`${esc(r.salida)}\n<span class="${r.codigo===0?'ok':'er'}">código ${r.codigo} · ${(r.ms/1000).toFixed(1)} s</span><span class="es">Se espera: ${esc(r.esp)}</span>`;
+  log('io',`comando: ${c.t} (código ${r.codigo})`)}
+ catch(e){$(k).outerHTML='<span class="er">No responde el lanzador.</span>\n'}
+ b&&b.classList.remove('run');$('tout').scrollTop=$('tout').scrollHeight}
+$('tout').addEventListener('click',e=>{const b=e.target.closest('.cp');if(b){navigator.clipboard.writeText(b.dataset.c);b.textContent='copiado';setTimeout(()=>b.textContent='copiar',1200)}});
+$('tClr').onclick=()=>{$('tout').innerHTML=''};
+
+/* ---------- Modo ensayo: anima ejemplos SOLO en esta pantalla, no publica nada ---------- */
+let tEns=[];
+$('bEns').onclick=()=>{ensayo=!ensayo;document.body.classList.toggle('ensayo',ensayo);$('bEns').classList.toggle('on',ensayo);
+ tEns.forEach(clearInterval);tEns=[];
+ if(!ensayo){Object.assign(S,{tP:0,tT:0,tMb:0,tErp:0,pres:null,bomba:null,alarma:null,nivel:null,temp:null,rssi:null,valv:null,lshh:0,abiertas:null,ult:null});return}
+ let p=300,n=55,tid=1,fc=0,ab=[{id:21,equipo:'TR-01 Tanque de reserva'}];
+ const E=(t,s)=>onMsg(t,typeof s==='string'?s:JSON.stringify(s),true);
+ E('planta/bombeo/bomba','0');E('planta/bombeo/alarma','0');E('planta/tanque/valvula','0');
+ tEns.push(setInterval(()=>{p=Math.max(260,Math.min(340,p+Math.round((Math.random()-.5)*14)));tid++;
+  E('planta/trafico/modbus',{dir:'req',fc:3,addr:0,qty:1,tid});setTimeout(()=>E('planta/trafico/modbus',{dir:'resp',fc:3,addr:0,vals:[p],tid}),120);
+  setTimeout(()=>E('planta/bombeo/presion',String(p)),300)},1000));
+ tEns.push(setInterval(()=>{fc++;n=+(n+(Math.random()-.5)).toFixed(1);const T=+(25+Math.random()).toFixed(1);
+  E('application/demo/device/0011223344556677/event/up',{fCnt:fc,object:{nivel:n,temperatura:T,alarma_nivel:false,alarma_temp:false}});
+  setTimeout(()=>{E('planta/lorawan/nivel',String(n));E('planta/lorawan/temperatura',String(T));E('planta/lorawan/calidad',{rssi:-38,snr:9.5})},2900);
+  if(fc%3===0)setTimeout(()=>E('application/demo/device/0011223344556677/command/down','{}'),3500)},8000));
+ tEns.push(setInterval(()=>E('planta/erp/abiertas',ab),5000));E('planta/erp/abiertas',ab);
+ setTimeout(()=>E('planta/erp/solicitud',{id:22,equipo:'TR-01',motivo:'R2 alarma de nivel'}),4000);
+};
+}
+</script>
+</body>
+</html>

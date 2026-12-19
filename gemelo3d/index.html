@@ -1,0 +1,564 @@
+﻿<!doctype html><html lang="es"><meta charset="utf-8"><title>Gemelo digital · Planta de agua de proceso</title><script src="config.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1118;font:14px system-ui,Segoe UI,sans-serif;color:#e6edf3}
+#hud{position:fixed;left:12px;top:12px;width:300px;background:#111a24ee;border:1px solid #243445;border-radius:10px;padding:10px 12px}
+#hud h1{font-size:15px;margin:0 0 6px}.row{display:flex;justify-content:space-between;margin:2px 0}.v{font-weight:700}
+.ok{color:#5ed38a}.al{color:#ff6b6b}.mu{color:#8aa0b5;font-size:12px}
+#ctl{position:fixed;right:12px;top:12px;width:250px;background:#111a24ee;border:1px solid #243445;border-radius:10px;padding:10px 12px}
+#ctl button{margin:2px;padding:6px 9px;border:0;border-radius:6px;background:#2f6fed;color:#fff;cursor:pointer}#ctl .r{background:#d1453b}#ctl .g{background:#2e9e5b}
+.botonera{display:flex;justify-content:space-around;align-items:flex-start;background:#0b1620;border:2px solid #34495e;border-radius:10px;padding:8px 4px 6px;margin:4px 0;line-height:1.1}
+.botonera .c{text-align:center;font-size:10px;color:#9fb6cc;width:30%}
+#ctl .pb{width:46px;height:46px;border-radius:50%;margin:0 auto 3px;padding:0;border:4px solid #c9d1d9;display:block;box-shadow:0 4px 0 #05090d,inset 0 -4px 6px #0006,inset 0 3px 4px #fff5;transition:.05s}
+#ctl .pb:active{transform:translateY(3px);box-shadow:0 1px 0 #05090d,inset 0 -2px 4px #0006}
+#ctl .pb.v{background:#22a55a}#ctl .pb.ro{background:#d1342b;border-radius:50%;box-shadow:0 4px 0 #05090d,0 0 0 3px #e8c53a,inset 0 -4px 6px #0006,inset 0 3px 4px #fff5}#ctl .pb.az{background:#2f6fed}
+.lampa{display:inline-block;width:12px;height:12px;border-radius:50%;background:#2a3642;margin-right:4px;vertical-align:-2px;border:1px solid #556}.lampa.on.lv{background:#3df08a;box-shadow:0 0 8px #3df08a}.lampa.on.lr{background:#ff4a3d;box-shadow:0 0 8px #ff4a3d}
+#ctl input[type=range]{width:100%}
+#odoo{position:fixed;left:12px;bottom:12px;width:430px;background:#111a24ee;border:1px solid #243445;border-radius:10px;padding:8px 12px}
+#odoo h2{font-size:13px;margin:0 0 4px}.tk{border-left:4px solid #e0a030;padding:3px 6px;margin:3px 0;background:#1b2530;font-size:12px}.tk.p3{border-color:#d1453b}
+#st{position:fixed;right:12px;bottom:12px;font-size:12px}
+</style>
+<link rel="stylesheet" href="planta.css">
+<header><strong>◈ &nbsp; Agua de proceso</strong><span id="mode">TELEMETRÍA</span><button id="uaexp" title="Abre UaExpert conectado a opc.tcp://localhost:4840/lab/ con Bombeo.* en la Data Access View (requiere el lanzador abierto)" style="margin-left:8px;background:#4fb0ff;color:#04182e">◉ UaExpert</button><button id="demo">▶ Practicar R1 y R2</button></header>
+<main id="scene"><nav id="views"></nav><footer id="hint">Pulsa un equipo para abrirlo · Arrastra para girar</footer><div id="tip" hidden></div></main>
+<aside><div id="guide" hidden><b id="step"></b><p id="story"></p><button id="next">Siguiente →</button></div>
+<div id="hud"><h1>Variables de proceso</h1>
+ <div class="row"><span>EB-01 presión P1</span><span class="v" id="hp">–</span></div>
+ <div class="row"><span>Bomba B-101</span><span class="v" id="hb">–</span></div>
+ <div class="row"><span>Alarma PLC (R1)</span><span class="v" id="ha">–</span></div>
+ <div class="row"><span>TR-01 nivel</span><span class="v" id="hn">–</span></div>
+ <div class="row"><span>TR-01 temperatura</span><span class="v" id="ht">–</span></div>
+ <div class="row"><span>Alarma tanque</span><span class="v" id="hat">–</span></div>
+ <div class="row"><span>Enlace LoRaWAN</span><span class="v" id="hq">–</span></div>
+ <div class="mu" id="hage">arrastre para girar · rueda: zoom</div></div>
+<details id="commands"><summary>Mandos de planta</summary><div id="ctl"><b>EB-01 · PLC (Heltec planta)</b><br>
+ P1: <span id="pv">300</span> cuentas <input id="p1" type="range" min="0" max="1023" value="300">
+ <div class="botonera"><div class="c"><button class="pb v" data-b="i16" title="I16 · Marcha (pulsador NA)"></button>I16<br><b>MARCHA</b></div>
+ <div class="c"><button class="pb ro" data-b="i17" title="I17 · Paro (pulsador NC, seta)"></button>I17<br><b>PARO</b></div>
+ <div class="c"><button class="pb az" data-b="i18" title="I18 · Rearme de alarma"></button>I18<br><b>REARME</b></div></div>
+ <span class="lampa lv" id="lM"></span>Marcha <span class="lampa lr" id="lA" style="margin-left:10px"></span>Alarma<br>
+ Cable Ethernet: <button class="r" id="cut">Desconectar</button><button class="g" id="plug">Reconectar</button>
+ <hr style="border-color:#243445"><b>TR-01 · tanque (campo, sin USB)</b><br>
+ <b>V-01</b> entrada: <button class="g" id="vOn">Abrir</button><button class="r" id="vOff">Cerrar</button> <span id="vSt" class="mu">–</span><br>
+ <span class="lampa lr" id="lH"></span>LSHH nivel muy alto (&gt; 90 %)<br><span class="mu" id="lHm"></span>
+ <div class="mu">El nivel lo mueve el proceso: la bomba B-101 lo baja y V-01 lo sube. Llega por LoRaWAN cada ~8 s. Con el tanque lleno, LSHH cierra V-01 y no deja abrirla. · <a href="tanque.html" style="color:#7fb0ff">panel del tanque</a></div></div>
+</details><div id="odoo"><h2>Odoo · Mantenimiento (solicitudes abiertas)</h2><div id="tks" class="mu">esperando datos…</div></div>
+<div id="st" class="mu">MQTT: conectando…</div>
+<section id="links"><h2>Accesos de la práctica ↗</h2></section></aside><script src="lib/mqtt.min.js"></script>
+<script type="module">
+import * as THREE from './lib/three.module.js';
+import {OrbitControls} from './lib/OrbitControls.js';
+let S={valv:0,p:0,marcha:0,alarma:0,nivel:50,temp:20,alT:0,rssi:null,ultUp:0,abiertas:[],pulsos:[]};
+// ---------- escena ----------
+const live=S, received=new Set()
+const signals={hp:'bombeo/presion',hb:'bombeo/bomba',ha:'bombeo/alarma',hn:'lorawan/nivel',ht:'lorawan/temperatura',hat:'lorawan/alarma'}
+
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x0b1118);sc.fog=new THREE.Fog(0x0b1118,60,140);
+const cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,300);cam.position.set(0,25,46);
+const r=new THREE.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);r.setPixelRatio(Math.min(devicePixelRatio,1.6));r.shadowMap.enabled=true;document.querySelector("main").prepend(r.domElement);
+const oc=new OrbitControls(cam,r.domElement);oc.target.set(0,2,-4);oc.maxPolarAngle=1.5;oc.update();
+sc.add(new THREE.HemisphereLight(0xbcd4ff,0x223344,.9));
+const sun=new THREE.DirectionalLight(0xffffff,1.1);sun.position.set(20,35,15);sun.castShadow=true;sun.shadow.camera.left=-45;sun.shadow.camera.right=45;sun.shadow.camera.top=35;sun.shadow.camera.bottom=-35;sun.shadow.mapSize.set(2048,2048);sc.add(sun);
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.6,metalness:.2,...o});
+const box=(w,h,d,c,x,y,z,p=sc)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m};
+const cyl=(rt,rb,h,c,x,y,z,p=sc,seg=32,o={})=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),M(c,o));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m};
+function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return {c,g,t,draw:()=>{draw(g,w,h);t.needsUpdate=true}}}
+function label(txt,x,y,z,sz=1.6,col='#cfe3ff'){const t=tex(512,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#092337ed';g.beginPath();g.roundRect(0,0,w,h,26);g.fill();g.fillStyle=col;let fs=56;g.font='bold '+fs+'px system-ui';while(g.measureText(txt).width>w-24&&fs>18){fs-=2;g.font='bold '+fs+'px system-ui'}g.textAlign='center';g.fillText(txt,w/2,64+fs/3)});t.draw();
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t.t,transparent:true}));s.scale.set(sz*4,sz,1);s.position.set(x,y,z);sc.add(s);return s}
+// suelo
+const gr=new THREE.Mesh(new THREE.PlaneGeometry(140,100),M(0x1c2a1f,{roughness:1}));gr.rotation.x=-Math.PI/2;gr.receiveShadow=true;sc.add(gr);
+const grid=new THREE.GridHelper(140,70,0x2b4030,0x223226);grid.position.y=.02;sc.add(grid);
+// ---------- TR-01 tanque remoto (izquierda) ----------
+// Asociar los objetos visibles de cada estación con su acceso.
+let firstPart=sc.children.length
+function station(name){
+ for(const part of sc.children.slice(firstPart))part.userData.station=name
+ firstPart=sc.children.length
+}
+const TX=-26;
+cyl(4.2,4.2,.4,0x445566,TX,.2,0);
+const shell=cyl(4,4,9,0x8fb0c8,TX,4.9,0,sc,48,{transparent:true,opacity:.28});shell.castShadow=false;
+const water=cyl(3.85,3.85,1,0x2a8fff,TX,.5,0,sc,48,{transparent:true,opacity:.85,emissive:0x0a3a77});
+cyl(4.1,4.1,.25,0x667788,TX,9.5,0);
+label('TR-01 · Tanque',TX,12,0,1.8);
+// V-01: valvula de alimentacion del tanque (el proceso se simula en proceso_tanque.py y baja al nodo por LoRaWAN)
+const vy=10.2,vx=TX-5.5;
+const feed=new THREE.Mesh(new THREE.CylinderGeometry(.45,.45,8,24),M(0x667788));feed.rotation.z=Math.PI/2;feed.position.set(TX-4.9,vy,0);feed.castShadow=true;sc.add(feed);
+cyl(.45,.45,1.2,0x667788,TX-.9,vy-.6,0);
+cyl(.8,.8,1.2,0x334455,vx,vy,0);cyl(.12,.12,1.4,0x99aabb,vx,vy+1.1,0);
+const wheel=new THREE.Mesh(new THREE.TorusGeometry(.7,.14,10,24),M(0xcc2222,{emissive:0x330000}));wheel.rotation.x=Math.PI/2;wheel.position.set(vx,vy+1.9,0);sc.add(wheel);
+label('V-01 · Entrada',vx+1.2,vy+3.4,0,1.2);
+const gotasV=[...Array(7)].map((_,i)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.3,12,12),M(0x2ab0ff,{emissive:0x0a5599}));m.position.y=vy;sc.add(m);return m});
+
+const beaconT=new THREE.Mesh(new THREE.SphereGeometry(.45,16,16),M(0x333333,{emissive:0x000000}));beaconT.position.set(TX,10.1,0);sc.add(beaconT);
+// nodo LoRaWAN + antena
+station('Panel TR-01');box(1.6,1.2,.8,0x2e3b4a,TX+6.5,.6,2);const ant=cyl(.07,.07,2.6,0xcccccc,TX+6.9,2.2,2,sc,8);cyl(.25,.25,.15,0x22aa66,TX+6.5,1.3,2.4);
+label('Nodo LoRa',TX+8,4.6,2,1.15);
+// ---------- Pasarela LoRaWAN en el mastil (centro) ----------
+station('Nodo');const GX=-10,GZ=-17;
+cyl(.18,.25,9,0x999999,GX,4.5,GZ,sc,12);box(2.2,1.4,1.2,0x2b6cb0,GX,9.8,GZ);cyl(.08,.08,2.2,0xdddddd,GX+.8,11.6,GZ,sc,8);
+label('LoRaWAN',GX,14,GZ,1.9);
+station('ChirpStack');const rings=[];for(let i=0;i<3;i++){const m=new THREE.Mesh(new THREE.RingGeometry(.9,1,48),new THREE.MeshBasicMaterial({color:0x40e0ff,transparent:true,opacity:0,side:2}));m.position.set(TX+6.9,3.7,2);m.rotation.x=0;sc.add(m);rings.push(m)}
+// ---------- EB-01 estacion de bombeo (derecha) ----------
+firstPart=sc.children.length;const PX=22;
+box(18,.3,12,0x3a4350,PX,.15,0);
+box(14,.2,2.2,0x2a2f36,PX,.4,-3);
+// motor
+const motor=box(4.2,2.4,2.4,0x2d5fa8,PX-3,1.9,-3);for(let i=0;i<9;i++)box(.12,2,2.6,0x1d4a88,PX-4.8+i*.45,1.9,-3);
+// bomba (voluta) + impulsor visible
+const volute=cyl(2.2,2.2,1.6,0x6f7b88,PX+1.6,1.9,-3,sc,40,{transparent:true,opacity:.55});volute.rotation.x=Math.PI/2;
+const imp=new THREE.Group();imp.position.set(PX+1.6,1.9,-2.15);sc.add(imp);
+for(let k=0;k<6;k++){const bl=new THREE.Mesh(new THREE.BoxGeometry(1.7,.14,.5),M(0xffb300,{emissive:0x331a00}));bl.position.set(.85,0,0);const gp=new THREE.Group();gp.add(bl);gp.rotation.z=k*Math.PI/3;imp.add(gp)}
+const shaft=cyl(.18,.18,2,0xaaaaaa,PX-.2,1.9,-3,sc,12);shaft.rotation.z=Math.PI/2;
+// tuberia de impulsion + manometro
+
+// manometro (canvas)
+station('Mandos')
+const gtex=tex(512,512,g=>{
+ const valid=demoActive||received.has('bombeo/presion')
+ const alarm=valid&&S.alarma
+ const angle=v=>Math.PI*(.75+1.5*v/10)
+ g.fillStyle='#112637';g.fillRect(0,0,512,512)
+ function arc(radius,start,end,color,width){
+  g.beginPath();g.arc(256,256,radius,start,end);g.strokeStyle=color;g.lineWidth=width;g.stroke()
+ }
+ arc(233,0,Math.PI*2,'#adc2cf',16)
+ arc(204,angle(0),angle(10),alarm?'#ff685a':'#4de5cc',12)
+ g.textAlign='center';g.textBaseline='middle'
+ for(let i=0;i<=50;i++){
+  const a=angle(i/5),c=Math.cos(a),s=Math.sin(a),major=i%5===0
+  const d=major?164:182
+  g.beginPath();g.moveTo(256+c*194,256+s*194);g.lineTo(256+c*d,256+s*d)
+  g.lineWidth=major?5:2;g.strokeStyle='#bcd4de';g.stroke()
+  if(major){g.font='bold 32px system-ui';g.fillStyle='white';g.fillText(i/5,256+c*137,256+s*137)}
+ }
+ if(valid){
+  const a=angle(Math.max(0,Math.min(10,S.p*10/1023)))
+  g.save();g.translate(256,256);g.rotate(a);g.fillStyle='#ffaf36'
+  g.beginPath();g.moveTo(-24,-10);g.lineTo(191,0);g.lineTo(-24,10);g.fill();g.restore()
+  arc(10,0,Math.PI*2,'#ffaf36',18)
+ }
+ g.fillStyle='#07141e';g.fillRect(142,378,228,60)
+ g.font='bold 46px system-ui';g.fillStyle=alarm?'#ff8272':'#fff'
+ g.fillText(valid?(S.p*10/1023).toFixed(1)+' bar':'— bar',256,406)
+})
+const gauge=new THREE.Mesh(new THREE.CircleGeometry(2,64),new THREE.MeshBasicMaterial({map:gtex.t}))
+gauge.position.set(19,5.25,6);sc.add(gauge)
+cyl(.14,.14,2.35,0x778c99,19,2.8,6)
+cyl(.3,.3,.38,0xc6a45a,19,2.65,6)
+station('Manómetro')
+const pumpTag=label('EB-01 · Bombeo',PX,8.2,-1,1.9);station('Mandos');label('PLC · 502',PX+6,5,-3,1.15,'#ffd27f');
+box(2,2.6,1.2,0xc9a227,PX+6.2,1.3,-3);box(1.6,.9,.1,0x112233,PX+6.2,1.9,-2.38);
+const beaconB=new THREE.Mesh(new THREE.SphereGeometry(.5,16,16),M(0x333333,{emissive:0x000000}));beaconB.position.set(PX+6.2,3.1,-3);sc.add(beaconB);
+// ---------- sala de control y oficinas (fondo) ----------
+station('OPC UA');const CX=-4,CZ=-28;
+box(14,5,8,0x56677a,CX+8,2.5,CZ);box(15,.4,9,0x3a4756,CX+8,5.2,CZ);
+const scr=tex(512,256,(g,w,h)=>{g.fillStyle='#04121d';g.fillRect(0,0,w,h);g.fillStyle='#7fe0ff';g.font='bold 30px monospace';g.fillText('SALA DE CONTROL · Node-RED',12,36);g.font='26px monospace';
+ g.fillStyle=S.alarma?'#ff6b6b':'#7dff9b';g.fillText('P1 '+(S.p*10/1023).toFixed(1)+' bar  '+(S.marcha?'MARCHA':'PARO')+(S.alarma?'  ALARMA':''),12,90);
+ g.fillStyle=S.alT?'#ff6b6b':'#7dff9b';g.fillText('Nivel '+S.nivel.toFixed(1)+' %  T '+S.temp.toFixed(1)+' C',12,130);g.fillStyle='#9fb6cc';g.fillText(S.rssi!==null?'LoRa RSSI '+S.rssi+' dBm':'LoRa: sin datos',12,172);
+ g.fillText('Supervisión (N2) · Gestión (N3)',12,225)});
+const sm=new THREE.Mesh(new THREE.PlaneGeometry(6,3),new THREE.MeshBasicMaterial({map:scr.t}));sm.position.set(CX+8,3,CZ+4.05);sc.add(sm);
+label('Node-RED',CX+8,7.4,CZ,1.9);
+station('Node-RED');const OX=22,OZ=-28;
+box(12,6.5,8,0x7d6b57,OX,3.25,OZ);box(13,.4,9,0x4d4136,OX,6.7,OZ);
+const odoo=tex(512,384,(g,w,h)=>{g.fillStyle='#f6f2f7';g.fillRect(0,0,w,h);g.fillStyle='#714b67';g.fillRect(0,0,w,52);g.fillStyle='#fff';g.font='bold 30px system-ui';g.fillText('Odoo · Mantenimiento',14,36);
+ g.font='22px system-ui';if(!S.abiertas.length){g.fillStyle='#555';g.fillText('Sin solicitudes abiertas',14,100)}
+ S.abiertas.slice(0,5).forEach((a,i)=>{g.fillStyle=a.prioridad==='3'?'#d1453b':'#e0a030';g.fillRect(10,68+i*62,8,52);g.fillStyle='#222';g.font='bold 22px system-ui';g.fillText('#'+a.id+'  '+(a.equipo||'').split(' ')[0]+'  prio '+a.prioridad,26,86+i*62);g.font='18px system-ui';g.fillStyle='#555';g.fillText((a.titulo||'').slice(0,40),26,110+i*62)})});
+const om=new THREE.Mesh(new THREE.PlaneGeometry(7.5,5.6),new THREE.MeshBasicMaterial({map:odoo.t}));om.position.set(OX,3.6,OZ+4.05);sc.add(om);
+label('Odoo · ERP',OX,9,OZ,1.9,'#e9c2ff');
+// carteles de solicitudes sobre los equipos
+station('Odoo');const pop={};function tablero(id,txt,x,y,z){if(pop[id]){sc.remove(pop[id])}const s=label(txt,x,y,z,1.3,'#ffe08a');pop[id]=s;setTimeout(()=>{if(pop[id]===s){sc.remove(s);delete pop[id]}},9000)}
+// ---------- estado -> escena ----------
+let lastDraw=-500,rpm=0,ang=0,t0=performance.now();
+function frame(){const dt=Math.min(.05,(performance.now()-t0)/1000);t0=performance.now();
+ rpm+=Math.max(-900*dt,Math.min(600*dt,(S.marcha?1450:0)-rpm));ang+=rpm/60*2*Math.PI*dt*.12;imp.rotation.z=ang;shaft.rotation.x=ang;
+ const lv=water.scale.y+(Math.max(.05,S.nivel/100*8.6)-water.scale.y)*(1-Math.exp(-4*dt));water.scale.y=lv;water.position.y=.5+lv/2;
+ const vo=!!S.valv;wheel.material.color.setHex(vo?0x22c55e:0xcc2222);wheel.material.emissive.setHex(vo?0x064d1a:0x330000);if(vo)wheel.rotation.z+=3*dt;
+ gotasV.forEach((m,i)=>{m.visible=vo;m.position.x=(TX-8.9)+((performance.now()/1000*5+i*8/7)%8);m.position.z=0});
+ const blink=Math.floor(performance.now()/300)%2;
+ beaconB.material.color.setHex(S.alarma&&blink?0xff2222:0x333333);beaconB.material.emissive.setHex(S.alarma&&blink?0xff0000:0);
+ beaconT.material.color.setHex(S.alT&&blink?0xff2222:0x333333);beaconT.material.emissive.setHex(S.alT&&blink?0xff0000:0);
+ rings.forEach((m,i)=>{const k=(performance.now()-S.ultUp)/1000-i*.25;if(S.ultUp&&k>0&&k<2.2){const s=1+k*7;m.scale.set(s,s,s);m.lookAt(cam.position.x,m.position.y,cam.position.z);m.material.opacity=.8*(1-k/2.2)}else m.material.opacity=0});
+ if(performance.now()-lastDraw>200){lastDraw=performance.now();gtex.draw();scr.draw();odoo.draw()}
+ animatePlant(dt);oc.update();gauge.lookAt(cam.position);r.render(sc,cam);requestAnimationFrame(frame)}
+// ---------- HUD ----------
+const $=id=>document.getElementById(id);
+function hud(){$('hp').textContent=(S.p*10/1023).toFixed(1)+' bar ('+Math.round(S.p)+')';$('hb').textContent=S.marcha?'EN MARCHA':'PARADA';$('hb').className='v '+(S.marcha?'ok':'');
+ $('ha').textContent=S.alarma?'ALARMA':'normal';$('ha').className='v '+(S.alarma?'al':'ok');$('hn').textContent=S.nivel.toFixed(1)+' %';$('ht').textContent=S.temp.toFixed(1)+' °C';
+ $('hat').textContent=S.alT?'ALARMA':'normal';$('hat').className='v '+(S.alT?'al':'ok');$('hq').textContent=S.rssi!==null?S.rssi+' dBm':'–';
+ $('hage').textContent=S.ultUp?('último ascendente hace '+Math.round((performance.now()-S.ultUp)/1000)+' s'):'arrastre para girar · rueda: zoom';
+ if(S===live){
+  for(const [id,key] of Object.entries(signals)){
+   if(!received.has(key)){$(id).textContent='—';$(id).className='v'}
+  }
+  if(!received.has('erp/abiertas')){$('tks').textContent='Esperando datos…';return}
+ }
+ const el=$('tks');el.className='';el.innerHTML=S.abiertas.length?S.abiertas.map(a=>`<div class="tk p${a.prioridad}"><b>#${a.id}</b> ${a.equipo.split(' ')[0]} · prio ${a.prioridad} · ${a.etapa}<br>${a.titulo}</div>`).join(''):'<span class="mu">Sin solicitudes abiertas</span>'}
+setInterval(hud,500);
+// ---------- MQTT (tab-broker, WebSocket 9001) ----------
+const host=location.hostname||'localhost';
+const cl=mqtt.connect('ws://'+host+':9001');
+cl.on('connect',()=>{$('st').textContent='MQTT: conectado a tab-broker (ws :9001)';cl.subscribe('planta/#')});
+cl.on('error',e=>$('st').textContent='MQTT error');cl.on('close',()=>{received.clear();$('st').textContent='MQTT: desconectado'});
+cl.on('message',(t,m)=>{const S=live;received.add(t.slice(7));let v;try{v=JSON.parse(m.toString())}catch{v=m.toString()}
+ switch(t){case'planta/bombeo/presion':S.p=+v;break;case'planta/bombeo/bomba':S.marcha=+v;break;case'planta/bombeo/alarma':S.alarma=+v;break;
+ case'planta/tanque/valvula':S.valv=+v;break;case'planta/tanque/enclavamiento':S.lshh=v.lshh;S.lshhm=v.motivo;break;case'planta/lorawan/nivel':S.nivel=+v;S.ultUp=performance.now();break;case'planta/lorawan/temperatura':S.temp=+v;break;
+ case'planta/lorawan/alarma':S.alT=+v;break;case'planta/lorawan/calidad':S.rssi=v.rssi;break;
+ case'planta/erp/abiertas':S.abiertas=Array.isArray(v)?v:[];break;
+ case'planta/erp/solicitud':if(!demoActive)tablero(v.id,'Solicitud #'+v.id+' · '+v.equipo,v.equipo==='B-101'?PX:TX,v.equipo==='B-101'?10.5:13.5,v.equipo==='B-101'?-1:0);break}});
+// ---------- mandos del PLC de bombeo ----------
+// Por defecto el Heltec "planta" (PLC físico emulado). ?plc=sim usa el simulador Docker (:8700); ?plc=IP otra placa.
+const PLC=new URLSearchParams(location.search).get('plc')||window.PLC_IP||'192.168.1.100', SIM=PLC==='sim';
+const api=(p)=>!demoActive&&fetch(SIM?'http://'+host+':8700/api/'+p:'http://'+PLC+'/api/'+p,{method:'POST',mode:'no-cors'}).catch(()=>{});
+$('p1').oninput=e=>{$('pv').textContent=e.target.value;api('p1?v='+e.target.value)};
+document.querySelectorAll('#ctl [data-b]').forEach(b=>b.onclick=()=>api('boton?b='+(SIM?b.dataset.b:b.dataset.b.replace('i',''))));
+$('cut').onclick=()=>api('red?on=0');$('plug').onclick=()=>api('red?on=1');
+// ---------- TR-01: válvula V-01 (MQTT; el proceso la aplica y baja el nivel al nodo por LoRaWAN) ----------
+$('vOn').onclick=()=>!demoActive&&cl.publish('planta/tanque/valvula','1',{retain:true});
+$('vOff').onclick=()=>!demoActive&&cl.publish('planta/tanque/valvula','0',{retain:true});
+setInterval(()=>{$('vSt').textContent=S.valv?'ABIERTA (entra agua)':'cerrada';$('lM').classList.toggle('on',!!S.marcha);
+ const bl=Math.floor(Date.now()/400)%2===0;$('lA').classList.toggle('on',!!S.alarma&&bl);$('lH').classList.toggle('on',!!S.lshh&&bl);$('lHm').textContent=S.lshhm||''},200);
+// Patio industrial
+sc.background.setHex(0xb2d4e4)
+sc.fog=new THREE.FogExp2(0xb2d4e4,.006)
+gr.material.color.setHex(0x658681)
+grid.visible=false
+sun.intensity=2.3
+sun.shadow.camera.far=100
+sun.shadow.normalBias=.035
+r.shadowMap.type=THREE.PCFSoftShadowMap
+sc.add(new THREE.HemisphereLight(0xe3f7ff,0x979bac,1.65))
+const steel=0x91acbd, gold=0xffb833, teal=0x007d94
+box(74,.55,50,0x425763,0,-.14,-11)
+gr.position.y=-.46
+for(let i=-4;i<=4;i++)for(let j=-3;j<=2;j++)
+ box(7.96,.15,7.96,(i+j)%2?0x8797a1:0x909fa8,i*8,.07,j*8-7)
+box(72,.04,6,0x374857,0,.17,-10)
+for(let x=-34;x<36;x+=4)box(2,.03,.13,0xfaf4cf,x,.21,-10)
+for(let z of [-13,-7,10.5])box(72,.035,.14,gold,0,.2,z)
+for(let x of [-35,35])box(.14,.035,46,gold,x,.2,-12)
+for(let x=-34;x<=34;x+=2){
+ box(1.98,.45,.5,x%4?gold:0x243948,x,.32,12)
+ if(x%4===0)box(.1,2.6,.1,steel,x,1.4,-34)
+}
+for(let y of [.7,1.7,2.6])box(68,.08,.08,steel,0,y,-34)
+for(let x of [4,22]){
+ firstPart=sc.children.length
+ const h=x===4?5.5:7
+ const accent=x===4?0x008b99:0x844978
+ const door=x-4.9
+ // Acceso acristalado con marquesina y pasarela hasta la vía.
+ box(2.5,.1,10.5,0xbcc7ca,door,.21,-18.65)
+ for(let i=0;i<8;i++)box(2.3,.025,.38,0xfaf5df,door,.205,-12.65+i*.75)
+ box(1.9,3.2,.48,0x1b3547,door,1.8,-23.62)
+ for(let side of [-1,1]){
+  box(.75,2.7,.07,0x558899,door+side*.43,1.8,-23.34)
+  box(.055,.62,.09,0xdde8ef,door+side*.13,1.65,-23.26)
+  box(.09,3.45,.09,steel,door+side*1.12,1.9,-21.85)
+  for(let j=0;j<4;j++){
+   const win=box(.1,1.7,1.5,0x183b51,x+side*(x===4?7:6),h*.56,-31+j*2)
+   win.material.emissive.setHex(0x082135)
+  }
+  const post=cyl(.12,.12,1.1,gold,door+side*1.5,.8,-20.6)
+  cyl(.13,.13,.22,0x243746,post.position.x,1,-20.6)
+ }
+ box(2.7,.17,2.35,accent,door,3.63,-22.75)
+ box(1.6,.08,.24,0xffffff,door,3.5,-22.5).material.emissive.setHex(0xffe8bb)
+ box(12,.2,.25,accent,x,h,-23.55)
+ for(let k of [-4,0,4]){
+  box(2.5,1,2,steel,x+k,h+.5,-29)
+  for(let i=-3;i<=3;i++)box(.12,.7,.1,0x263d50,x+k+i*.29,h+.5,-28)
+ }
+ for(let k of [-5,5])box(.7,h-.3,.35,steel,x+k,h/2,-23.9)
+ station(x===4?'Node-RED':'Odoo')
+}
+firstPart=sc.children.length
+for(let y of [.55,3,6,9.35,10.65]){
+ const hoop=new THREE.Mesh(new THREE.TorusGeometry(4.04,y>10?.067:.115,8,64),M(y>10?gold:steel))
+ hoop.rotation.x=Math.PI/2
+ hoop.position.set(TX,y,0);sc.add(hoop)
+}
+for(let i=0;i<16;i++){
+ const a=i*Math.PI/8
+ cyl(.06,.06,1.3,gold,TX+4*Math.cos(a),10,4*Math.sin(a))
+}
+for(let x of [-1,1])box(.12,11,.12,gold,TX+3.6,5.5,2+x*.55)
+for(let y=.6;y<10;y+=.54)box(.11,.09,1.1,steel,TX+3.6,y,2)
+for(let y=1;y<=9;y++)box(y%2?.65:.35,.09,.12,0xffffff,TX,y,4.04)
+shell.material.depthWrite=false
+water.material.color.setHex(0x00b9ed)
+station('Panel TR-01')
+const route=new THREE.CatmullRomCurve3([[TX,1.9,3.7],[TX,1.9,5],[TX+1,1.9,6],[TX+4,1.9,6],[20,1.9,6],[22.6,1.9,6],[23.6,1.9,5],[23.6,1.9,-2]].map(v=>new THREE.Vector3(...v)))
+const tube=new THREE.Mesh(new THREE.TubeGeometry(route,150,.45,20,false),M(teal))
+tube.castShadow=true;sc.add(tube)
+for(let x=-22;x<=22;x+=4){
+ box(.38,1.4,.7,0x394f63,x,.86,6)
+ box(.95,.17,1.1,steel,x,.29,6)
+ cyl(.59,.59,.23,steel,x,1.9,6).rotation.z=Math.PI/2
+}
+for(let x of [-16,12]){
+ cyl(.2,.2,1.3,steel,x,2.6,6)
+ const wheel=new THREE.Mesh(new THREE.TorusGeometry(.62,.09,8,32),M(0xe14321))
+ wheel.rotation.x=Math.PI/2;wheel.position.set(x,3.25,6);sc.add(wheel)
+ box(1.25,.1,.1,0xe14321,x,3.25,6)
+}
+const flow=Array.from({length:18},()=>{const m=cyl(.48,.48,.38,0x7effff,0,0,0);m.material.emissive.setHex(0x00dbff);return m})
+const up=new THREE.Vector3(0,1,0)
+// Impulsión desde la carcasa de la bomba hasta la ribera
+const discharge=new THREE.CatmullRomCurve3([
+ [23.6,3.2,-3],[23.6,4.3,-3],[24.4,4.9,-3],[26,4.9,-3],
+ [26.6,4.5,-2],[26.6,3.25,1],[26.6,3.25,4],[26.6,3.25,13],
+ [26.3,3.25,14],[25.5,3.25,14.7],[24.5,3.25,15.4]
+].map(v=>new THREE.Vector3(...v)))
+const outlet=new THREE.Mesh(new THREE.TubeGeometry(discharge,120,.52,24,false),M(0x126597))
+outlet.castShadow=true;sc.add(outlet)
+for(const z of [2,7,12.8]){
+ box(.54,2.65,.65,steel,26.6,1.5,z)
+ box(1.35,.22,1.35,0x394c60,26.6,.29,z)
+ cyl(.66,.66,.26,steel,26.6,3.25,z).rotation.x=Math.PI/2
+}
+const lip=discharge.getPoint(1), direction=discharge.getTangent(1)
+for(const [radius,len,color,off] of [[.72,.27,steel,0],[.53,.02,0x0c2338,.14]]){
+ const end=cyl(radius,radius,len,color,0,0,0)
+ end.position.copy(lip).addScaledVector(direction,off)
+ end.quaternion.setFromUnitVectors(up,direction)
+}
+const outFlow=flow.slice(0,6).map(m=>{const ring=m.clone();ring.scale.set(1.2,1,1.2);sc.add(ring);return ring})
+const river=new THREE.Mesh(new THREE.PlaneGeometry(140,10,180,22),M(0x168cb3,{roughness:.26,metalness:.12}))
+river.rotation.x=-Math.PI/2;river.position.set(0,-.29,19);river.receiveShadow=true;sc.add(river)
+const surface=river.geometry.attributes.position
+const rippleMat=new THREE.MeshBasicMaterial({color:0xc0ffff,transparent:true,opacity:.5})
+const glints=Array.from({length:125},(_,i)=>{
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(.3+(i%8)*.19,.055),rippleMat)
+ m.rotation.x=-Math.PI/2;m.position.set((i*37)%100-50,-.225,14.4+(i*5.73)%9.3);sc.add(m);return m
+})
+for(let i=0;i<105;i++){
+ const m=new THREE.Mesh(new THREE.DodecahedronGeometry(.42+.16*Math.sin(i)),M(i%2?0x637679:0x859491))
+ m.scale.set(1.8,1,1);m.position.set(i-52,-.23,24+.28*Math.sin(i*2));sc.add(m)
+ if(i%3===0)cyl(.09,.32,.95,0x40774d,i-52,.03,24.55)
+}
+const spray=new THREE.Group();sc.add(spray)
+function trajectory(t){
+ return lip.clone().addScaledVector(direction,4.8*t).add(new THREE.Vector3(0,-4.905*t*t,0))
+}
+const fall=new THREE.CatmullRomCurve3(Array.from({length:21},(_,i)=>trajectory(i*.044)))
+spray.add(new THREE.Mesh(new THREE.TubeGeometry(fall,48,.39,18,false),M(0x52dafa,{transparent:true,opacity:.84,emissive:0x136b9b})))
+const impact=trajectory(.85)
+const foam=new THREE.MeshBasicMaterial({color:0xd3fbff})
+const drops=Array.from({length:68},(_,i)=>{
+ const m=new THREE.Mesh(new THREE.IcosahedronGeometry(.047+i%5*.017),foam);spray.add(m);return m
+})
+const waves=[0,1,2].map(()=>{
+ const m=new THREE.Mesh(new THREE.RingGeometry(.95,1,48),rippleMat.clone())
+ m.rotation.x=-Math.PI/2;spray.add(m);return m
+})
+let riverTime=0
+function updateRiver(dt,running){
+ riverTime+=dt
+ const t=riverTime
+ for(let i=0;i<surface.count;i++){
+  const x=surface.getX(i),y=surface.getY(i)
+  surface.setZ(i,.042*Math.sin(x*1.6+y*3-t*3)+.025*Math.cos(4*y+x*.4-t))
+ }
+ surface.needsUpdate=true;river.geometry.computeVertexNormals()
+ for(const m of glints){m.position.x+=dt*1.45;if(m.position.x>50)m.position.x-=100}
+ spray.visible=running
+ outFlow.forEach((m,i)=>{
+  m.visible=running
+  if(!running)return
+  const u=(phase*3+i/outFlow.length)%1
+  m.position.copy(discharge.getPointAt(u))
+  m.quaternion.setFromUnitVectors(up,discharge.getTangentAt(u))
+ })
+ if(!running)return
+ drops.forEach((m,i)=>{
+  const k=(t*1.6+i*.618)%1,a=i*2.4
+  if(i<27){
+   m.position.copy(trajectory(.85*k))
+   m.position.x+=.35*Math.sin(a);m.position.z+=.35*Math.cos(a)
+  }else{
+   m.position.set(impact.x+k*1.35*Math.cos(a),-.21+3.8*k*(1-k)*(i%7+3)/10,impact.z+k*1.35*Math.sin(a))
+  }
+ })
+ waves.forEach((m,i)=>{
+  const k=(t*.75+i/3)%1
+  m.position.set(impact.x+k*.65,-.19,impact.z);m.scale.setScalar(.4+2*k);m.material.opacity=1-k
+ })
+}
+const views=[
+ ['General',0,3,-3,43,27],['Tanque',-24,6,0,11,11],['Bombeo',22,3,0,11,9],
+ ['LoRa',-10,5,-7,20,14],['SCADA',4,3,-24,10,7],['Odoo',22,4,-24,10,8],['Manómetro',19,5.25,6,3,3.2],['Río',23,1.7,15,9,7]]
+let flight,selected=0
+function focusView(i,instant=false){
+ selected=i; pumpTag.visible=i!==6&&i!==7
+ const [,x,y,z,w,h]=views[i]
+ const target=new THREE.Vector3(x,y,z)
+ const pos=target.clone().add(new THREE.Vector3(0,i===0?.62:.35,1).normalize().multiplyScalar(Math.max(w/cam.aspect,h)*2.25))
+ flight={target,pos}
+ if(instant){cam.position.copy(pos);oc.target.copy(target);flight=null;oc.update()}
+ Array.from($('views').children).forEach((b,k)=>b.classList.toggle('active',k===i))
+}
+views.forEach(([name],i)=>{
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>focusView(i);$('views').append(b)
+})
+oc.addEventListener('start',()=>flight=null)
+new ResizeObserver(()=>{
+ const {clientWidth:w,clientHeight:h}=$('scene')
+ cam.aspect=w/h;cam.far=600;cam.updateProjectionMatrix();r.setSize(w,h);focusView(selected,true)
+}).observe($('scene'))
+const destinations=new Map()
+for(const [title,path] of Object.entries({'Panel TR-01':'tanque.html','Node-RED':'1880/ui','OPC UA':'8600','ChirpStack':'8089','Odoo':'8069','PLC sim':'8700'})){
+ const a=document.createElement('a');a.href=path.includes('.')?path:'http://'+host+':'+path
+ destinations.set(title,a);a.target='_blank';a.rel='noopener';a.textContent=title;$('links').append(a)
+}
+
+const canvas=r.domElement, ray=new THREE.Raycaster(), pointer=new THREE.Vector2()
+const hint=$('tip')
+destinations.set('Nodo',destinations.get('ChirpStack'))
+const names={Manómetro:'Manómetro P1',Nodo:'ChirpStack · Nodo LoRa','Panel TR-01':'Panel del tanque','Mandos':'Mandos de bombeo','Node-RED':'Node-RED · SCADA','Odoo':'Odoo · Mantenimiento','ChirpStack':'ChirpStack · LoRaWAN','OPC UA':'Servidor OPC UA'}
+const clickable=sc.children.filter(part=>part.userData.station)
+const halo=new THREE.Mesh(new THREE.RingGeometry(.94,1,64),new THREE.MeshBasicMaterial({color:0x49ffef,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false}))
+halo.rotation.x=-Math.PI/2
+halo.visible=false
+sc.add(halo)
+const footprints={Manómetro:[19,6,1,1],Nodo:[TX+6.5,2,1.8,1.8],'Panel TR-01':[TX,0,5,5],'Node-RED':[4,-28,9,6],Odoo:[22,-28,8,6],Mandos:[21,-2,7,4],'OPC UA':[28,-3,1.8,1.8]}
+function pick(ev){
+ const rect=canvas.getBoundingClientRect()
+ pointer.set(2*(ev.clientX-rect.left)/rect.width-1,1-2*(ev.clientY-rect.top)/rect.height)
+ ray.setFromCamera(pointer,cam)
+ const hit=ray.intersectObjects(clickable,true).find(h=>h.object.visible)
+ if(!hit)return
+ let obj=hit.object
+ while(obj&&!obj.userData.station)obj=obj.parent
+ return obj?.userData.station
+}
+function clearHover(){
+ halo.visible=false;hint.hidden=true;canvas.style.cursor='grab'
+}
+let press=null
+canvas.addEventListener('pointerdown',e=>{
+ clearHover()
+ press=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY,name:pick(e)}:null
+})
+canvas.addEventListener('pointermove',e=>{
+ if(e.buttons||press){
+  if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>6)press=null
+  clearHover();return
+ }
+ const name=pick(e)
+ if(!name){clearHover();return}
+ const [x,z,w,d]=footprints[name]||[GX,GZ,2,2]
+ halo.position.set(x,.34,z);halo.scale.set(w,d,1);halo.visible=true
+ hint.hidden=false;canvas.style.cursor='pointer'
+ hint.textContent=name==='Manómetro'?'Ampliar manómetro':name==='Mandos'&&demoActive?'Ver estación de bombeo':'Abrir '+names[name]+(name==='Mandos'?'':' ↗')
+ hint.style.left=Math.max(4,Math.min(canvas.clientWidth-hint.offsetWidth-4,e.offsetX+14))+'px'
+ hint.style.top=Math.max(4,e.offsetY-44)+'px'
+})
+canvas.addEventListener('pointerleave',clearHover)
+canvas.addEventListener('pointercancel',()=>{press=null;clearHover()})
+canvas.addEventListener('pointerup',e=>{
+ const start=press;press=null;clearHover()
+ if(!start?.name||start.id!==e.pointerId||Math.hypot(e.clientX-start.x,e.clientY-start.y)>6||pick(e)!==start.name)return
+ if(start.name==='Manómetro'){focusView(6);return}
+ if(start.name==='Mandos'){
+  focusView(2)
+  if(!demoActive){
+   $('commands').open=true
+   $('commands').scrollIntoView({block:'nearest',behavior:'smooth'})
+  }
+ }else destinations.get(start.name).click()
+})
+const lessons=[
+ [0,'Operación normal','La bomba está en marcha. Pulsa Río para ver la descarga o Manómetro para leer la presión P1.'],
+ [2,'R1 · Alarma de bombeo','El PLC detiene la bomba. Observa el manómetro y espera más de 10 s con la alarma activa.'],
+ [5,'R1 · Mantenimiento','Odoo recibe la solicitud correctiva de B-101 con prioridad 3. Comprueba la tarjeta de mantenimiento.'],
+ [1,'R2 · Rebose','El nivel sube al 95 %. Observa la baliza roja. En el siguiente paso el nodo transmite la alarma.'],
+ [3,'R2 · Ascendente LoRaWAN','El nodo envía la alarma de nivel a la pasarela. Node-RED procesa el mensaje y solicita mantenimiento.'],
+ [4,'Supervisión','Comprueba el nivel y la temperatura en la pantalla de Node-RED. R2 también se activa por alarma de temperatura.'],
+ [5,'R2 · Mantenimiento','Compara las solicitudes de TR-01 (prioridad 2) y B-101 (prioridad 3). Estos ejemplos solo existen en esta pestaña.']
+]
+let demoActive=false,index=0,timer,phase=0
+function lesson(i){
+ clearInterval(timer);index=i
+ const [view,title,story]=lessons[i]
+ focusView(view)
+ $('step').textContent=(i+1)+' / '+lessons.length+' · '+title
+ $('story').textContent=story
+ $('next').textContent=i===6?'Repetir recorrido':'Siguiente →'
+ $('next').disabled=false
+ Object.assign(S,{marcha:+(i===0||i>=3),alarma:+(i===1||i===2),p:i===1||i===2?930:385,alT:+(i>=3),nivel:i>=3?95:55})
+ if(i===0)S.abiertas=[]
+ if(i===1){
+  const start=performance.now()
+  $('next').disabled=true
+  const tick=()=>{
+   const left=10-(performance.now()-start)/1000
+   if(left>=0){$('next').textContent='Alarma · '+Math.ceil(left)+' s';return}
+   S.abiertas.push({id:'D1',equipo:'B-101',prioridad:'3',etapa:'Nueva',titulo:'Alarma de bombeo sostenida'})
+   lesson(2)
+  }
+  timer=setInterval(tick,150);tick()
+ }
+ if(i===4){
+  S.ultUp=performance.now()
+  S.abiertas.push({id:'D2',equipo:'TR-01',prioridad:'2',etapa:'Nueva',titulo:'Nivel alto · 95 %'})
+ }
+ hud()
+}
+$('commands').querySelector('summary').textContent='Mandos · '+(SIM?'PLC sim':PLC)+' / TR-01'
+$('next').onclick=()=>lesson((index+1)%lessons.length)
+$('uaexp').onclick=async()=>{const b=$('uaexp'),t=b.textContent;b.textContent='Abriendo…';
+ try{const r=await (await fetch('http://127.0.0.1:8888/api/uaexpert',{method:'POST',headers:{'X-PF':'1'}})).json();b.textContent=r.ok?'✓ UaExpert':'✗ UaExpert';b.title=r.msg}
+ catch(e){alert('Conecta UaExpert (u otro cliente OPC UA) a opc.tcp://localhost:4840/lab/ y arrastra ns=2;s=Bombeo.* a la vista Data Access. (Este botón abre UaExpert solo con el lanzador local de Windows, que no se incluye en el repositorio.)')}
+ setTimeout(()=>b.textContent=t,2500)}
+$('demo').onclick=()=>{
+ demoActive=!demoActive
+ $('commands').hidden=$('st').hidden=demoActive
+ $('guide').hidden=!demoActive
+ $('mode').textContent=demoActive?'SIMULACIÓN LOCAL':'TELEMETRÍA'
+ $('demo').textContent=demoActive?'Salir de la práctica':'▶ Practicar R1 y R2'
+ if(demoActive){
+  S={temp:25,rssi:-79,ultUp:performance.now(),abiertas:[]}
+  lesson(0)
+ }else{
+  clearInterval(timer);S=live;focusView(0);hud()
+ }
+}
+// Arbolado exterior y luminarias de la vía
+for(let i=0;i<26;i++){
+ const x=i*3.5-44,z=-40-(i%3)*2
+ const h=4+Math.sin(i*15)*1.4
+ cyl(.24,.36,3,0x604933,x,1,z)
+ for(let k=0;k<3;k++)cyl(.1,2.4-k*.42,h*.8,k===0?0x205448:0x327665,x,h*.57+k*h*.25,z,sc,9)
+}
+for(let x of [-31,-16,12,31]){
+ cyl(.08,.15,5,steel,x,2.6,-14)
+ box(.14,.14,2,steel,x,5.1,-13)
+ box(.6,.16,1.1,0x384953,x,5,-12)
+ box(.52,.08,1,0xffedcd,x,4.9,-12).material.emissive.setHex(0xffdf99)
+}
+function animatePlant(dt){
+ water.visible=demoActive||received.has('lorawan/nivel')
+
+ if(flight){
+  const k=1-Math.exp(-5*dt)
+  cam.position.lerp(flight.pos,k);oc.target.lerp(flight.target,k)
+  if(cam.position.distanceTo(flight.pos)<.01)flight=null
+ }
+ if(demoActive&&index>=4&&performance.now()-S.ultUp>3500)S.ultUp=performance.now()
+ phase=(phase+dt*.09)%1
+ updateRiver(dt,!!S.marcha&&(demoActive||received.has("bombeo/bomba")))
+ flow.forEach((m,i)=>{
+  m.visible=!!S.marcha&&(demoActive||received.has("bombeo/bomba"))
+  if(!m.visible)return
+  const u=(phase+i/flow.length)%1
+  m.position.copy(route.getPointAt(u))
+  m.quaternion.setFromUnitVectors(up,route.getTangentAt(u))
+ })
+}
+
+frame();
+</script></html>
+
+
+

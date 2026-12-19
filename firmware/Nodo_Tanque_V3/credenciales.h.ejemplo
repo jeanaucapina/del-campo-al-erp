@@ -1,0 +1,8 @@
+// Copiar a credenciales.h (esta en .gitignore) y rellenar con los datos del dispositivo en ChirpStack.
+// NUNCA subas credenciales.h a un repositorio: la AppKey permite suplantar al nodo.
+#pragma once
+#include <stdint.h>
+#define LW_JOIN_EUI  0x0000000000000000ULL          // JoinEUI / AppEUI (en ChirpStack v4 suele ser 0)
+#define LW_DEV_EUI   0x0011223344556677ULL          // DevEUI del nodo (el mismo que registras en ChirpStack)
+static const uint8_t LW_APP_KEY[16] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };   // AppKey (OTAA keys)

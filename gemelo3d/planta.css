@@ -1,0 +1,22 @@
+﻿body{display:grid;grid-template:64px minmax(0,1fr)/minmax(0,1fr) 332px;background:#081721;color:#ebf6ff}
+header,nav,footer{display:flex;align-items:center;gap:8px}
+header{grid-column:1/-1;padding:0 20px;border-bottom:1px solid #264051}
+strong{font-size:20px;margin-right:auto}
+#mode,#step{color:#57e2dc;font:bold 12px monospace;letter-spacing:1px}
+main{position:relative;overflow:hidden}
+nav,footer{position:absolute;left:50%;transform:translateX(-50%);background:#071826ea;border:1px solid #365266;border-radius:15px;padding:5px;width:max-content;max-width:95%;overflow:auto}
+nav{top:14px}footer{bottom:14px;padding:9px 15px;font-size:12px}
+button,#links a,summary{background:#203a4b;color:#e0eff9;padding:10px 13px;border:none;border-radius:10px;font:600 13px system-ui;cursor:pointer;text-decoration:none}
+nav button{background:transparent}
+button:hover,#links a:hover,summary:hover{background:#34586c}
+button.active,#demo,#next{background:#55e2ce;color:#04282e}
+aside{overflow:auto;padding:14px;border-left:1px solid #264051}
+#hud,#ctl,#odoo,#st,section,#guide{position:static;width:auto;padding:14px;background:#102533;border:1px solid #234253;border-radius:14px;margin-bottom:12px}
+#guide{border-color:#51dacf;line-height:1.5}
+#hud h1,h2,#odoo h2{font-size:14px;margin:0 0 10px}
+.row{font-size:13px;border-top:1px solid #223a49;padding:8px 0;color:#b2c7d5}
+.v{font-family:monospace;color:white}.ok{color:#55e2ce}.al{color:#ff8479}
+details{margin-bottom:12px}#ctl{line-height:2;font-size:13px}input{accent-color:#53dcca}
+#links{display:grid;grid-template-columns:1fr 1fr;gap:5px}h2{grid-column:1/-1}
+@media(max-width:850px){body{grid-template: auto 54dvh auto/100%;height:auto;overflow:auto}header{padding:10px;flex-wrap:wrap}strong{font-size:16px}aside{overflow:visible}nav button{padding:8px;font-size:12px}footer{white-space:normal;width:fit-content;min-width:75%}}
+canvas{cursor:grab}canvas:active{cursor:grabbing}#tip{position:absolute;pointer-events:none;padding:9px 13px;background:#062534;color:#83ffea;border:1px solid #56e5cf;border-radius:10px;box-shadow:0 6px 20px #05182655;font-weight:600;font-size:13px}

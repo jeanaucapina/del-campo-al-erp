@@ -1,0 +1,1106 @@
+[
+ {
+  "id": "tabS",
+  "type": "tab",
+  "label": "Supervisión",
+  "disabled": false,
+  "info": ""
+ },
+ {
+  "id": "tabG",
+  "type": "tab",
+  "label": "Gestión",
+  "disabled": false,
+  "info": ""
+ },
+ {
+  "id": "ep",
+  "type": "OpcUa-Endpoint",
+  "endpoint": "opc.tcp://opcua-py:4840/lab/",
+  "secpol": "None",
+  "secmode": "None",
+  "none": true,
+  "login": false,
+  "usercert": false,
+  "usercertificate": "",
+  "userprivatekey": "",
+  "name": "opcua-py"
+ },
+ {
+  "id": "brk",
+  "type": "mqtt-broker",
+  "name": "tab-broker",
+  "broker": "tab-broker",
+  "port": "1883",
+  "clientid": "",
+  "autoConnect": true,
+  "usetls": false,
+  "protocolVersion": "4",
+  "keepalive": "60",
+  "cleansession": true,
+  "birthTopic": "",
+  "closeTopic": "",
+  "willTopic": ""
+ },
+ {
+  "id": "uitab",
+  "type": "ui_tab",
+  "name": "Planta",
+  "icon": "dashboard",
+  "order": 1,
+  "disabled": false,
+  "hidden": false
+ },
+ {
+  "id": "gB",
+  "type": "ui_group",
+  "name": "EB-01 Bombeo",
+  "tab": "uitab",
+  "order": 1,
+  "disp": true,
+  "width": "6",
+  "collapse": false
+ },
+ {
+  "id": "gT",
+  "type": "ui_group",
+  "name": "TR-01 Tanque",
+  "tab": "uitab",
+  "order": 2,
+  "disp": true,
+  "width": "6",
+  "collapse": false
+ },
+ {
+  "id": "iniS",
+  "type": "inject",
+  "z": "tabS",
+  "name": "al iniciar (3 s)",
+  "props": [
+   {
+    "p": "payload"
+   },
+   {
+    "p": "topic",
+    "vt": "str"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": true,
+  "onceDelay": 3,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "x": 130,
+  "y": 60,
+  "wires": [
+   [
+    "fItems"
+   ]
+  ]
+ },
+ {
+  "id": "fItems",
+  "type": "function",
+  "z": "tabS",
+  "name": "suscribir 4 NodeId de Bombeo",
+  "func": "const ids = ['Presion','BombaMarcha','Bomba','Alarma'];\nreturn [ids.map(n => ({action: 'subscribe', topic: 'ns=2;s=Bombeo.' + n}))];",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 360,
+  "y": 60,
+  "wires": [
+   [
+    "opcSub"
+   ]
+  ]
+ },
+ {
+  "id": "opcSub",
+  "type": "OpcUa-Client",
+  "z": "tabS",
+  "endpoint": "ep",
+  "action": "subscribe",
+  "deadbandtype": "a",
+  "deadbandvalue": 1,
+  "time": 1,
+  "timeUnit": "s",
+  "certificate": "n",
+  "localfile": "",
+  "localkeyfile": "",
+  "securitymode": "None",
+  "securitypolicy": "None",
+  "useTransport": false,
+  "maxChunkCount": 1,
+  "maxMessageSize": 8192,
+  "receiveBufferSize": 8192,
+  "sendBufferSize": 8192,
+  "setstatusandtime": false,
+  "keepsessionalive": false,
+  "name": "OPC UA: suscripción Bombeo",
+  "applicationName": "",
+  "applicationUri": "",
+  "x": 600,
+  "y": 60,
+  "wires": [
+   [
+    "fOpc"
+   ],
+   [],
+   []
+  ]
+ },
+ {
+  "id": "fOpc",
+  "type": "function",
+  "z": "tabS",
+  "name": "OPC UA → MQTT y tablero",
+  "func": "const clave = String(msg.topic || '').split('.').pop();   // Presion | BombaMarcha | Bomba | Alarma\nconst v = Number(msg.payload);\nconst g = global.get('bombeo') || {};\ng[clave] = v; g.t_notif = Date.now(); global.set('bombeo', g);\nconst o = [null, null, null, null, null];\nif (clave === 'Presion')     { o[0] = {topic: 'planta/bombeo/presion', payload: v}; o[1] = {payload: +(v * 10 / 1023).toFixed(2)}; }\nif (clave === 'BombaMarcha') { o[0] = {topic: 'planta/bombeo/bomba',   payload: v, retain: true}; o[2] = {payload: v ? 'EN MARCHA' : 'PARADA'}; }\nif (clave === 'Alarma')      { o[0] = {topic: 'planta/bombeo/alarma',  payload: v, retain: true}; o[3] = {payload: v ? 'ALARMA (protección del PLC)' : 'normal'}; }\nif (clave === 'Presion' || clave === 'Alarma') o[4] = {payload: {alarma: g.Alarma || 0, presion: g.Presion || 0}};\nreturn o;",
+  "outputs": 5,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 840,
+  "y": 60,
+  "wires": [
+   [
+    "mqttB"
+   ],
+   [
+    "uiPres",
+    "chPres"
+   ],
+   [
+    "uiBomba"
+   ],
+   [
+    "uiAlarmaB"
+   ],
+   [
+    "lnkB"
+   ]
+  ]
+ },
+ {
+  "id": "mqttB",
+  "type": "mqtt out",
+  "z": "tabS",
+  "name": "planta/bombeo/…",
+  "topic": "",
+  "qos": "0",
+  "retain": "",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "brk",
+  "x": 1090,
+  "y": 20,
+  "wires": []
+ },
+ {
+  "id": "uiPres",
+  "type": "ui_gauge",
+  "z": "tabS",
+  "name": "presión [bar]",
+  "group": "gB",
+  "order": 1,
+  "width": 6,
+  "height": 4,
+  "gtype": "gage",
+  "title": "Presión de impulsión",
+  "label": "bar",
+  "format": "{{value}}",
+  "min": 0,
+  "max": 10,
+  "colors": [
+   "#00b500",
+   "#e6e600",
+   "#ca3838"
+  ],
+  "seg1": 7,
+  "seg2": 8,
+  "diff": false,
+  "className": "",
+  "x": 1090,
+  "y": 60,
+  "wires": []
+ },
+ {
+  "id": "chPres",
+  "type": "ui_chart",
+  "z": "tabS",
+  "name": "presión (histórico)",
+  "group": "gB",
+  "order": 2,
+  "width": 6,
+  "height": 3,
+  "label": "Presión (bar)",
+  "chartType": "line",
+  "legend": "false",
+  "xformat": "HH:mm:ss",
+  "interpolate": "linear",
+  "nodata": "sin datos",
+  "dot": false,
+  "ymin": "0",
+  "ymax": "10",
+  "removeOlder": 5,
+  "removeOlderPoints": "",
+  "removeOlderUnit": "60",
+  "cutout": 0,
+  "useOneColor": false,
+  "useUTC": false,
+  "colors": [
+   "#1f77b4",
+   "#aec7e8",
+   "#ff7f0e",
+   "#2ca02c",
+   "#98df8a",
+   "#d62728",
+   "#ff9896",
+   "#9467bd",
+   "#c5b0d5"
+  ],
+  "outputs": 1,
+  "useDifferentColor": false,
+  "className": "",
+  "x": 1100,
+  "y": 100,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "uiBomba",
+  "type": "ui_text",
+  "z": "tabS",
+  "group": "gB",
+  "order": 3,
+  "width": 6,
+  "height": 1,
+  "name": "bomba",
+  "label": "Bomba B-101",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "x": 1080,
+  "y": 140,
+  "wires": []
+ },
+ {
+  "id": "uiAlarmaB",
+  "type": "ui_text",
+  "z": "tabS",
+  "group": "gB",
+  "order": 4,
+  "width": 6,
+  "height": 1,
+  "name": "alarma bomba",
+  "label": "Alarma",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "x": 1080,
+  "y": 180,
+  "wires": []
+ },
+ {
+  "id": "lnkB",
+  "type": "link out",
+  "z": "tabS",
+  "name": "señal bombeo → Gestión",
+  "mode": "link",
+  "links": [
+   "lnkBin"
+  ],
+  "x": 1080,
+  "y": 220
+ },
+ {
+  "id": "injPoll",
+  "type": "inject",
+  "z": "tabS",
+  "name": "cada 2 s",
+  "props": [
+   {
+    "p": "payload"
+   },
+   {
+    "p": "topic",
+    "vt": "str"
+   }
+  ],
+  "repeat": "2",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "x": 130,
+  "y": 300,
+  "wires": [
+   [
+    "fRd"
+   ]
+  ]
+ },
+ {
+  "id": "fRd",
+  "type": "function",
+  "z": "tabS",
+  "name": "leer Bombeo.Presion",
+  "func": "return {action: 'read', topic: 'ns=2;s=Bombeo.Presion'};",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 330,
+  "y": 300,
+  "wires": [
+   [
+    "opcRd"
+   ]
+  ]
+ },
+ {
+  "id": "opcRd",
+  "type": "OpcUa-Client",
+  "z": "tabS",
+  "endpoint": "ep",
+  "action": "read",
+  "deadbandtype": "a",
+  "deadbandvalue": 1,
+  "time": 10,
+  "timeUnit": "s",
+  "certificate": "n",
+  "localfile": "",
+  "localkeyfile": "",
+  "securitymode": "None",
+  "securitypolicy": "None",
+  "useTransport": false,
+  "maxChunkCount": 1,
+  "maxMessageSize": 8192,
+  "receiveBufferSize": 8192,
+  "sendBufferSize": 8192,
+  "setstatusandtime": false,
+  "keepsessionalive": true,
+  "name": "OPC UA: lectura periódica",
+  "applicationName": "",
+  "applicationUri": "",
+  "x": 560,
+  "y": 300,
+  "wires": [
+   [
+    "fVig"
+   ],
+   [
+    "fVigErr"
+   ],
+   []
+  ]
+ },
+ {
+  "id": "fVig",
+  "type": "function",
+  "z": "tabS",
+  "name": "estado y marca de origen",
+  "func": "const nombre = (msg.statusCode && (msg.statusCode.name || msg.statusCode.toString())) || 'desconocido';\nconst g = global.get('bombeo') || {};\nconst src = msg.sourceTimestamp ? new Date(msg.sourceTimestamp).getTime() : 0;\ng.status = nombre; g.src_ts = src; g.t_lectura = Date.now();\nif (nombre === 'Good') g.t_ultimo_bueno = src || Date.now();   // la marca de ORIGEN, no la de llegada\nglobal.set('bombeo', g);\nreturn null;",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 800,
+  "y": 290,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "fVigErr",
+  "type": "function",
+  "z": "tabS",
+  "name": "lectura fallida (servidor OPC UA no responde)",
+  "func": "const g = global.get('bombeo') || {};\ng.status = 'SinConexionOPCUA'; global.set('bombeo', g); return null;",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 830,
+  "y": 340,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "mqttUp",
+  "type": "mqtt in",
+  "z": "tabS",
+  "name": "ChirpStack up",
+  "topic": "application/+/device/+/event/up",
+  "qos": "0",
+  "datatype": "json",
+  "broker": "brk",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 130,
+  "y": 460,
+  "wires": [
+   [
+    "fL10",
+    "fTan"
+   ]
+  ]
+ },
+ {
+  "id": "fL10",
+  "type": "function",
+  "z": "tabS",
+  "name": "L10.6 a planta/lorawan",
+  "func": "// Practica L10 - Listado L10.6 (reutilizado tal cual): traduce el ascendente decodificado a los topicos planta/lorawan/...\nlet up = msg.payload;\nlet d = up.uplink_message ? up.uplink_message.decoded_payload : up.object;\nif (!d) { return null; }\nlet meta = up.uplink_message ? up.uplink_message.rx_metadata[0] : up.rxInfo[0];\nreturn [[\n  { topic: \"planta/lorawan/temperatura\", payload: d.temperatura },\n  { topic: \"planta/lorawan/nivel\", payload: d.nivel },\n  { topic: \"planta/lorawan/alarma\", payload: (d.alarma_temp || d.alarma_nivel) ? 1 : 0 },\n  { topic: \"planta/lorawan/calidad\", payload: { rssi: meta.rssi, snr: meta.snr, medio: \"LoRaWAN\", ts_nodo: d.ts_iso } }\n]];",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 400,
+  "y": 440,
+  "wires": [
+   [
+    "mqttL"
+   ]
+  ]
+ },
+ {
+  "id": "mqttL",
+  "type": "mqtt out",
+  "z": "tabS",
+  "name": "planta/lorawan/…",
+  "topic": "",
+  "qos": "0",
+  "retain": "false",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "brk",
+  "x": 660,
+  "y": 440,
+  "wires": []
+ },
+ {
+  "id": "fTan",
+  "type": "function",
+  "z": "tabS",
+  "name": "TR-01: antigüedad con ts_nodo y señales",
+  "func": "const d = (msg.payload || {}).object; if (!d) return null;\nconst t = global.get('tanque') || {};\nconst tsn = Number(d.ts_nodo);\nlet ref;                                                   // instante de la muestra en reloj de pared (ms)\nif (tsn > 1.5e9) ref = tsn * 1000;                          // nodo con RTC DS3231: ts_nodo ya es epoch\nelse {                                                     // Heltec sin RTC: ts_nodo = segundos desde su arranque\n  if (t.ts_prev === undefined || tsn < t.ts_prev) t.offset = Date.now() - tsn * 1000;   // calibra al primer ascendente tras cada arranque\n  ref = t.offset + tsn * 1000;\n}\nObject.assign(t, {ts_prev: tsn, t_muestra: ref, t_rx: Date.now(), temperatura: d.temperatura, nivel: d.nivel, alarma_temp: !!d.alarma_temp, alarma_nivel: !!d.alarma_nivel});\nglobal.set('tanque', t);\nconst al = [d.alarma_temp ? 'TEMP' : '', d.alarma_nivel ? 'NIVEL' : ''].filter(Boolean).join(' + ');\nreturn [{payload: d.nivel}, {payload: d.temperatura}, {payload: al ? 'ALARMA ' + al : 'normal'},\n        {payload: {alarma_temp: !!d.alarma_temp, alarma_nivel: !!d.alarma_nivel, nivel: d.nivel, temperatura: d.temperatura, ts_nodo: tsn}}];",
+  "outputs": 4,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 420,
+  "y": 520,
+  "wires": [
+   [
+    "uiNivel",
+    "chNivel"
+   ],
+   [
+    "uiTemp"
+   ],
+   [
+    "uiAlarmaT"
+   ],
+   [
+    "lnkT"
+   ]
+  ]
+ },
+ {
+  "id": "uiNivel",
+  "type": "ui_gauge",
+  "z": "tabS",
+  "name": "nivel [%]",
+  "group": "gT",
+  "order": 1,
+  "width": 6,
+  "height": 4,
+  "gtype": "gage",
+  "title": "Nivel",
+  "label": "%",
+  "format": "{{value}}",
+  "min": 0,
+  "max": 100,
+  "colors": [
+   "#00b500",
+   "#e6e600",
+   "#ca3838"
+  ],
+  "seg1": 20,
+  "seg2": 90,
+  "diff": false,
+  "className": "",
+  "x": 700,
+  "y": 500,
+  "wires": []
+ },
+ {
+  "id": "chNivel",
+  "type": "ui_chart",
+  "z": "tabS",
+  "name": "nivel (histórico)",
+  "group": "gT",
+  "order": 2,
+  "width": 6,
+  "height": 3,
+  "label": "Nivel (%)",
+  "chartType": "line",
+  "legend": "false",
+  "xformat": "HH:mm:ss",
+  "interpolate": "linear",
+  "nodata": "sin datos",
+  "dot": false,
+  "ymin": "0",
+  "ymax": "100",
+  "removeOlder": 5,
+  "removeOlderPoints": "",
+  "removeOlderUnit": "60",
+  "cutout": 0,
+  "useOneColor": false,
+  "useUTC": false,
+  "colors": [
+   "#1f77b4",
+   "#aec7e8",
+   "#ff7f0e",
+   "#2ca02c",
+   "#98df8a",
+   "#d62728",
+   "#ff9896",
+   "#9467bd",
+   "#c5b0d5"
+  ],
+  "outputs": 1,
+  "useDifferentColor": false,
+  "className": "",
+  "x": 700,
+  "y": 540,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "uiTemp",
+  "type": "ui_gauge",
+  "z": "tabS",
+  "name": "temperatura [°C]",
+  "group": "gT",
+  "order": 3,
+  "width": 6,
+  "height": 4,
+  "gtype": "gage",
+  "title": "Temperatura",
+  "label": "°C",
+  "format": "{{value}}",
+  "min": 0,
+  "max": 40,
+  "colors": [
+   "#00b500",
+   "#e6e600",
+   "#ca3838"
+  ],
+  "seg1": 5,
+  "seg2": 30,
+  "diff": false,
+  "className": "",
+  "x": 710,
+  "y": 580,
+  "wires": []
+ },
+ {
+  "id": "uiAlarmaT",
+  "type": "ui_text",
+  "z": "tabS",
+  "group": "gT",
+  "order": 4,
+  "width": 6,
+  "height": 1,
+  "name": "alarmas tanque",
+  "label": "Alarmas",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "x": 700,
+  "y": 620,
+  "wires": []
+ },
+ {
+  "id": "lnkT",
+  "type": "link out",
+  "z": "tabS",
+  "name": "señal tanque → Gestión",
+  "mode": "link",
+  "links": [
+   "lnkTin"
+  ],
+  "x": 700,
+  "y": 660,
+  "wires": []
+ },
+ {
+  "id": "injVig",
+  "type": "inject",
+  "z": "tabS",
+  "name": "cada 1 s",
+  "props": [
+   {
+    "p": "payload"
+   },
+   {
+    "p": "topic",
+    "vt": "str"
+   }
+  ],
+  "repeat": "1",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "x": 130,
+  "y": 760,
+  "wires": [
+   [
+    "fVigil"
+   ]
+  ]
+ },
+ {
+  "id": "fVigil",
+  "type": "function",
+  "z": "tabS",
+  "name": "antigüedad y «sin datos»",
+  "func": "const LIM_B = 10, LIM_T = 30;   // s. Bombeo: el PLC se lee cada 1 s -> 10 s. Tanque: envio cada ~6 s -> 30 s (5 periodos)\nconst b = global.get('bombeo') || {}, t = global.get('tanque') || {};\nconst eb = b.t_ultimo_bueno ? (Date.now() - b.t_ultimo_bueno) / 1000 : null;\nconst et = t.t_muestra ? (Date.now() - t.t_muestra) / 1000 : null;\nconst sb = eb === null || eb > LIM_B || (b.status && b.status !== 'Good');\nconst st = et === null || et > LIM_T;\nglobal.set('sin_datos', {bombeo: sb, tanque: st, edad_bombeo: eb, edad_tanque: et, estado_bombeo: b.status || '-'});\nreturn [{payload: eb === null ? '—' : eb.toFixed(1) + ' s'}, {payload: {sin: sb, txt: sb ? 'SIN DATOS (' + (b.status || '-') + ')' : 'datos al día'}},\n        {payload: et === null ? '—' : et.toFixed(0) + ' s'}, {payload: {sin: st, txt: st ? 'SIN DATOS' : 'datos al día'}}];",
+  "outputs": 4,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 380,
+  "y": 760,
+  "wires": [
+   [
+    "uiEdadB"
+   ],
+   [
+    "uiSinB"
+   ],
+   [
+    "uiEdadT"
+   ],
+   [
+    "uiSinT"
+   ]
+  ]
+ },
+ {
+  "id": "uiEdadB",
+  "type": "ui_text",
+  "z": "tabS",
+  "group": "gB",
+  "order": 5,
+  "width": 6,
+  "height": 1,
+  "name": "edad bombeo",
+  "label": "Antigüedad del dato",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "x": 700,
+  "y": 720,
+  "wires": []
+ },
+ {
+  "id": "uiSinB",
+  "type": "ui_template",
+  "z": "tabS",
+  "group": "gB",
+  "name": "sin datos bombeo",
+  "order": 6,
+  "width": 6,
+  "height": 1,
+  "format": "<div style=\"padding:6px;border-radius:6px;text-align:center;font-weight:bold;color:#fff\" ng-style=\"{background: (msg.payload.sin ? '#c0392b' : '#2e7d32')}\">{{msg.payload.txt}}</div>",
+  "storeOutMessages": true,
+  "fwdInMessages": true,
+  "resendOnRefresh": true,
+  "templateScope": "local",
+  "className": "",
+  "x": 700,
+  "y": 760,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "uiEdadT",
+  "type": "ui_text",
+  "z": "tabS",
+  "group": "gT",
+  "order": 5,
+  "width": 6,
+  "height": 1,
+  "name": "edad tanque",
+  "label": "Antigüedad del dato (ts_nodo)",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "x": 700,
+  "y": 800,
+  "wires": []
+ },
+ {
+  "id": "uiSinT",
+  "type": "ui_template",
+  "z": "tabS",
+  "group": "gT",
+  "name": "sin datos tanque",
+  "order": 6,
+  "width": 6,
+  "height": 1,
+  "format": "<div style=\"padding:6px;border-radius:6px;text-align:center;font-weight:bold;color:#fff\" ng-style=\"{background: (msg.payload.sin ? '#c0392b' : '#2e7d32')}\">{{msg.payload.txt}}</div>",
+  "storeOutMessages": true,
+  "fwdInMessages": true,
+  "resendOnRefresh": true,
+  "templateScope": "local",
+  "className": "",
+  "x": 700,
+  "y": 840,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "lnkBin",
+  "type": "link in",
+  "z": "tabG",
+  "name": "señal bombeo",
+  "links": [
+   "lnkB"
+  ],
+  "x": 100,
+  "y": 60,
+  "wires": [
+   [
+    "gDbgB"
+   ]
+  ]
+ },
+ {
+  "id": "lnkTin",
+  "type": "link in",
+  "z": "tabG",
+  "name": "señal tanque",
+  "links": [
+   "lnkT"
+  ],
+  "x": 100,
+  "y": 260,
+  "wires": [
+   [
+    "fR2",
+    "gDbgT"
+   ]
+  ]
+ },
+ {
+  "id": "gDbgB",
+  "type": "debug",
+  "z": "tabG",
+  "name": "Bombeo.Alarma + presión",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "x": 330,
+  "y": 40,
+  "wires": []
+ },
+ {
+  "id": "gDbgT",
+  "type": "debug",
+  "z": "tabG",
+  "name": "alarmas de cada ascendente",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "x": 350,
+  "y": 300,
+  "wires": []
+ },
+ {
+  "id": "injR1",
+  "type": "inject",
+  "z": "tabG",
+  "name": "cada 1 s",
+  "props": [
+   {
+    "p": "payload"
+   },
+   {
+    "p": "topic",
+    "vt": "str"
+   }
+  ],
+  "repeat": "1",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "x": 100,
+  "y": 140,
+  "wires": [
+   [
+    "fR1"
+   ]
+  ]
+ },
+ {
+  "id": "fR1",
+  "type": "function",
+  "z": "tabG",
+  "name": "R1: Bombeo.Alarma = 1 durante > 10 s",
+  "func": "const b = global.get('bombeo') || {}; const now = Date.now();\nconst st = flow.get('r1') || {t0: null, ult: 0};\nif (!b.Alarma) { st.t0 = null; flow.set('r1', st); return null; }\nif (st.t0 === null) st.t0 = now;\nflow.set('r1', st);\nif (now - st.t0 <= 10000) return null;          // la alarma debe sostenerse mas de 10 s\nif (now - st.ult < 5000) return null;           // pregunta a Odoo como maximo cada 5 s\nst.ult = now; flow.set('r1', st);\nconst bar = (b.Presion * 10 / 1023).toFixed(1);\nreturn {cand: {codigo: 'B-101', equipo_id: 1, prioridad: '3', camino: 'Modbus TCP > OPC UA > Node-RED (EB-01)',\n  name: 'B-101 · R1 sobrepresión ' + bar + ' bar (' + b.Presion + ' cuentas)',\n  valor: bar + ' bar (' + b.Presion + ' cuentas)', umbral: 'presión > 818 cuentas (8,0 bar), alarma > 10 s'}};",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 340,
+  "y": 140,
+  "wires": [
+   [
+    "fIni"
+   ]
+  ]
+ },
+ {
+  "id": "fR2",
+  "type": "function",
+  "z": "tabG",
+  "name": "R2: ascendente con alarma_temp o alarma_nivel",
+  "func": "const m = msg.payload;\nif (!(m.alarma_temp || m.alarma_nivel)) return null;\nconst motivo = [m.alarma_nivel ? 'nivel' : '', m.alarma_temp ? 'temperatura' : ''].filter(Boolean).join(' y ');\nreturn {cand: {codigo: 'TR-01', equipo_id: 2, prioridad: '2', camino: 'LoRaWAN > ChirpStack > MQTT > Node-RED (TR-01)',\n  name: 'TR-01 · R2 alarma de ' + motivo + ': nivel ' + m.nivel + ' %, temp ' + m.temperatura + ' C',\n  valor: 'nivel ' + m.nivel + ' %, temperatura ' + m.temperatura + ' C', umbral: 'temperatura fuera de [5, 30] C o nivel fuera de [20, 90] %'}};",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 420,
+  "y": 260,
+  "wires": [
+   [
+    "fIni"
+   ]
+  ]
+ },
+ {
+  "id": "fIni",
+  "type": "function",
+  "z": "tabG",
+  "name": "Odoo: guarda anti-concurrencia",
+  "func": "const c = msg.cand.codigo, k = 'pend_' + c;\nconst p = flow.get(k) || 0;\nif (Date.now() - p < 60000) return null;        // consulta en curso (la primera llamada a Odoo en frio puede tardar): evita carreras\nflow.set(k, Date.now());\nmsg.uid = flow.get('uid');\nmsg.paso = msg.uid ? 'count' : 'login';\nreturn msg;",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 700,
+  "y": 200,
+  "wires": [
+   [
+    "fArm"
+   ]
+  ]
+ },
+ {
+  "id": "fArm",
+  "type": "function",
+  "z": "tabG",
+  "name": "Odoo: armar JSON-RPC",
+  "func": "const BD = env.get('ODOO_DB') || 'banco', USR = env.get('ODOO_USER') || 'admin', PWD = env.get('ODOO_PWD') || 'admin';\nconst c = msg.cand; let service, method, args;\nif (msg.paso === 'listar') { service = 'object'; method = 'execute_kw';\n  args = [BD, msg.uid, PWD, 'maintenance.request', 'search_read', [[['stage_id.done', '=', false]]], {fields: ['id', 'name', 'equipment_id', 'priority', 'stage_id'], order: 'id desc', limit: 10}]; }\nelse if (msg.paso === 'login') { service = 'common'; method = 'login'; args = [BD, USR, PWD]; }\nelse if (msg.paso === 'count') { service = 'object'; method = 'execute_kw';\n  args = [BD, msg.uid, PWD, 'maintenance.request', 'search_count', [[['equipment_id', '=', c.equipo_id], ['stage_id.done', '=', false]]]]; }\nelse { service = 'object'; method = 'execute_kw';\n  args = [BD, msg.uid, PWD, 'maintenance.request', 'create', [[{\n    name: c.name, equipment_id: c.equipo_id, maintenance_type: 'corrective', priority: c.prioridad,\n    description: '<p>Valor medido: ' + c.valor + '<br/>Umbral: ' + c.umbral + '<br/>Hora del evento: ' + new Date().toISOString() + '<br/>Camino: ' + c.camino + '</p>' }]]]; }\nmsg.payload = {jsonrpc: '2.0', method: 'call', params: {service: service, method: method, args: args}, id: Date.now()};\nmsg.headers = {'Content-Type': 'application/json'};\nreturn msg;",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 920,
+  "y": 200,
+  "wires": [
+   [
+    "httpOdoo"
+   ]
+  ]
+ },
+ {
+  "id": "httpOdoo",
+  "type": "http request",
+  "z": "tabG",
+  "name": "POST /jsonrpc (Odoo 8069)",
+  "method": "POST",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "http://odoo:8069/jsonrpc",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "x": 1150,
+  "y": 200,
+  "wires": [
+   [
+    "fRes"
+   ]
+  ]
+ },
+ {
+  "id": "fRes",
+  "type": "function",
+  "z": "tabG",
+  "name": "Odoo: leer result / error",
+  "func": "const c = msg.cand.codigo, r = msg.payload;\nif (msg.paso === 'listar') { if (!r || r.error || !Array.isArray(r.result)) return null;\n  const ab = r.result.map(x => ({id: x.id, titulo: x.name, equipo: x.equipment_id ? x.equipment_id[1] : '', prioridad: x.priority, etapa: x.stage_id ? x.stage_id[1] : ''}));\n  return [null, null, null, {topic: 'planta/erp/abiertas', payload: ab, retain: true}]; }\nconst fin = () => flow.set('pend_' + c, 0);\nconst ui = (t) => { const o = [null, null, null, null]; o[c === 'B-101' ? 1 : 2] = {payload: t}; return o; };\nif (!r || r.error) { fin(); const e = r && r.error ? (r.error.data ? r.error.data.message : r.error.message) : 'sin respuesta (' + msg.statusCode + ')';\n  node.warn('Odoo: ' + e); if (r && r.error) flow.set('uid', null); return ui('Odoo ERROR: ' + e); }\nif (msg.paso === 'login') { if (!r.result) { fin(); return ui('Odoo: usuario o clave incorrectos'); } flow.set('uid', r.result); msg.uid = r.result; msg.paso = msg.siguiente || 'count'; return [msg, null, null, null]; }\nif (msg.paso === 'count') {\n  if (r.result > 0) { fin(); return ui(c + ': ya hay ' + r.result + ' solicitud(es) abierta(s); no se crea otra'); }\n  msg.paso = 'create'; return [msg, null, null, null]; }\nconst id = Array.isArray(r.result) ? r.result[0] : r.result; fin();\nconst eco = {topic: 'planta/erp/solicitud', payload: {id: id, equipo: c, motivo: msg.cand.name}};\nconst o = ui('Solicitud #' + id + ' creada: ' + msg.cand.name); o[3] = eco; return o;",
+  "outputs": 4,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 1380,
+  "y": 200,
+  "wires": [
+   [
+    "fArm"
+   ],
+   [
+    "uiOdooB"
+   ],
+   [
+    "uiOdooT"
+   ],
+   [
+    "mqttE"
+   ]
+  ]
+ },
+ {
+  "id": "injLista",
+  "type": "inject",
+  "z": "tabG",
+  "name": "cada 5 s",
+  "props": [
+   {
+    "p": "payload"
+   },
+   {
+    "p": "topic",
+    "vt": "str"
+   }
+  ],
+  "repeat": "5",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "x": 100,
+  "y": 400,
+  "wires": [
+   [
+    "fLista"
+   ]
+  ]
+ },
+ {
+  "id": "fLista",
+  "type": "function",
+  "z": "tabG",
+  "name": "Odoo: solicitudes abiertas → planta/erp/abiertas (gemelo 3D)",
+  "func": "const uid = flow.get('uid');\nmsg.cand = {codigo: 'LISTA'}; msg.uid = uid; msg.paso = uid ? 'listar' : 'login'; msg.siguiente = 'listar';\nreturn msg;",
+  "outputs": 1,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 360,
+  "y": 400,
+  "wires": [
+   [
+    "fArm"
+   ]
+  ]
+ },
+ {
+  "id": "uiOdooB",
+  "type": "ui_text",
+  "z": "tabG",
+  "group": "gB",
+  "order": 7,
+  "width": 6,
+  "height": 1,
+  "name": "odoo bombeo",
+  "label": "Odoo (última acción)",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "x": 1620,
+  "y": 180,
+  "wires": []
+ },
+ {
+  "id": "uiOdooT",
+  "type": "ui_text",
+  "z": "tabG",
+  "group": "gT",
+  "order": 7,
+  "width": 6,
+  "height": 1,
+  "name": "odoo tanque",
+  "label": "Odoo (última acción)",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "x": 1620,
+  "y": 220,
+  "wires": []
+ },
+ {
+  "id": "mqttE",
+  "type": "mqtt out",
+  "z": "tabG",
+  "name": "planta/erp/solicitud (+ abiertas)",
+  "topic": "",
+  "qos": "0",
+  "retain": "",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "brk",
+  "x": 1640,
+  "y": 270,
+  "wires": []
+ }
+]

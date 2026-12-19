@@ -1,0 +1,9 @@
+// Copiar a credenciales_wifi.h (esta en .gitignore). Hasta 3 redes, en orden de preferencia.
+// Red abierta: clave "". Las redes 2 y 3 son opcionales (se pueden borrar).
+#define WIFI_SSID  "MI_RED"
+#define WIFI_PASS  "MI_CLAVE"
+#define WIFI_SSID2 "OTRA_RED"
+#define WIFI_PASS2 "OTRA_CLAVE"
+#define WIFI_SSID3 "RED_ABIERTA"
+#define WIFI_PASS3 ""
+#define AP_PASS    "cambia-esta-clave"   // punto de acceso de respaldo EB01-Heltec (minimo 8 caracteres)
